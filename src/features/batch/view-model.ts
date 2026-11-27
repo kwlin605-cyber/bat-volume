@@ -1,6 +1,7 @@
 import type { AnalysisEntry } from '../../services/analysis-state'
 import { diagnosticText, gripDiagnosticText, text } from '../../i18n/zh-TW'
 import { metricColumns, geometryColumns, columnsForUnits, type MetricId, type MetricColumn } from './columns'
+import { materialWeightNotice } from '../../lib/material-weight-notice'
 import { calculateMaterialWeight, type MaterialSettings, type WeightRange } from '../../domain/weight'
 import { initialMaterialSettings } from '../../config/weight'
 import { weightDisplay } from '../../lib/weight-display'
@@ -64,12 +65,12 @@ export function buildBatchView(entries: readonly AnalysisEntry[], visible: reado
     cells.batWeight = properties.weightG ? weightCell(properties.weightG.min, properties.weightG.max) : weightCell(null)
     cells.balancePoint = { value: properties.balancePointMm, display: properties.balancePointMm === null ? text.missingValue : formatBalancePoint(properties.balancePointMm, massUnits.balance) }
     cells.moi = { value: properties.moiKgM2?.min ?? null, ...(properties.moiKgM2 ? { maximum: properties.moiKgM2.max } : {}), display: inertiaDisplay(properties.moiKgM2, massUnits.inertia) }
-    const materialWeight = calculateMaterialWeight(weights.material, calculated?.volumeCm3 ?? null, required)
+    const materialWeight = calculateMaterialWeight(weights.material, calculated?.volumeCm3 ?? null, required, calculated?.dimensions)
     cells.materialWeight = entry.state.status === 'unavailable' ? { value: null, display: text.missingValue } : materialWeight.kind === 'reference'
       ? weightCell(materialWeight.weightG, undefined, weightUnit)
       : materialWeight.kind === 'recommended'
         ? weightCell(materialWeight.range.min, materialWeight.range.max, weightUnit)
-        : { value: null, display: text.missingValue, ...(materialWeight.reason === 'materialTooSmall' ? { caption: text.materialTooSmall } : {}) }
+        : { value: null, display: text.missingValue, caption: materialWeightNotice(materialWeight, !!required) }
     let status: BatchRow['status']
     if (pending) status = { label: text.loading, detail: '', kind: 'loading' }
     else if (calculated) {

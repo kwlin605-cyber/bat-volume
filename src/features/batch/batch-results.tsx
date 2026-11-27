@@ -1,5 +1,5 @@
 import { displayFileLabel, displayFileName } from '../../lib/file-name'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import type { AnalysisEntry } from '../../services/analysis-state'
 import { text } from '../../i18n/zh-TW'
@@ -27,6 +27,8 @@ export default function BatchResults({
   onWeightUnitChange: selectMode,
   onLengthUnitChange: selectLengthUnit,
   onMaterialOpen,
+  materialSelector,
+  calibrationFor,
   entries,
   requirements,
   display,
@@ -46,6 +48,8 @@ export default function BatchResults({
   lengthUnit: LengthDisplayMode
   onWeightUnitChange: (value: WeightDisplayMode) => void
   onLengthUnitChange: (value: LengthDisplayMode) => void
+  materialSelector?: ReactNode
+  calibrationFor?: (entry: AnalysisEntry) => ReactNode
   onMaterialOpen: () => void
   entries: AnalysisEntry[]
   requirements: Record<string, WeightRange>
@@ -84,6 +88,7 @@ export default function BatchResults({
         onMaterialOpen={() => { selection.cancel(); onMaterialOpen() }} onExport={format => { selection.cancel(); setReport({ format, view }) }} />
     </div>
 
+    {materialSelector}
     {groupingStorageUnavailable && <p className="report-error" role="alert">{text.storageUnavailable}</p>}
     <div className={`batch-table-area ${removing ? 'is-removing' : ''}`} ref={areaRef}><div className="batch-table-wrap" style={{ width: layout.width + 2 + (removing ? 48 : 0) }}>
       <table className={`batch-table ${selection.dragging ? 'is-selecting' : ''}`} style={{ width: layout.width + (removing ? 48 : 0) }}>
@@ -114,7 +119,7 @@ export default function BatchResults({
     {selection.editing && <RequirementPopover key={selection.editing.ids.join('|')} selection={selection.editing} hidden={selection.dragging}
       value={selection.editing.ids.length === 1 ? requirements[selection.editing.ids[0]] ?? null : null}
       onCommit={commitRequirement} onCancel={selection.cancel} />}
-    {selectedEntry && <ResultDialog material={material} requirement={requirements[selectedEntry.id] ?? null} massUnits={massUnits} key={selectedEntry.id} entry={selectedEntry} onDismiss={() => setSelected(null)} />}
+    {selectedEntry && <ResultDialog calibration={calibrationFor?.(selectedEntry)} material={material} requirement={requirements[selectedEntry.id] ?? null} massUnits={massUnits} key={selectedEntry.id} entry={selectedEntry} onDismiss={() => setSelected(null)} />}
     {report && <Suspense fallback={<p role="status">{text.preparingReport}</p>}><ReportPreviewDialog view={report.view} format={report.format} onDismiss={() => setReport(null)} /></Suspense>}
   </section>
 }

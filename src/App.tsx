@@ -9,6 +9,9 @@ import { useDesktop } from './hooks/use-desktop'
 import { useMaterialSettings } from './features/batch/use-material-settings'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
+import { MaterialSelector } from './features/batch/material-selector'
+import { MaterialCalibration } from './features/batch/material-calibration'
+import type { AnalysisEntry } from './services/analysis-state'
 import { MaterialDialog } from './features/batch/material-dialog'
 import { DisplayUnitSettings } from './features/batch/display-unit-settings'
 import { PresetLibraryDialog } from './components/preset-library-dialog'
@@ -39,14 +42,23 @@ export default function App() {
   const desktop = useDesktop()
   const massUnits = useMassPropertyUnits()
 
-  const { material, applyMaterial, storageUnavailable: materialStorageUnavailable } = useMaterialSettings()
+  const { material, profiles, selected, selectProfile, applyProfile, storageUnavailable: materialStorageUnavailable } = useMaterialSettings()
   const { mode: weightUnit, selectMode: selectWeightUnit, storageUnavailable: weightUnitStorageUnavailable } = useWeightUnit()
   const { mode: lengthUnit, selectMode: selectLengthUnit, storageUnavailable: lengthUnitStorageUnavailable } = useLengthUnit()
 
   const [dragging, setDragging] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
-  const [materialOpen, setMaterialOpen] = useState(false)
+  const [materialEditor, setMaterialEditor] = useState<'add' | 'edit' | null>(null)
+  const materialSelector = <MaterialSelector profiles={profiles} selected={selected} onSelect={selectProfile}
+    onAdd={() => setMaterialEditor('add')} onEdit={() => setMaterialEditor('edit')} />
+
+  function calibrationFor(entry: AnalysisEntry) {
+    const result = entry.state.status === 'result' ? entry.state.result : null
+    return selected && result?.status === 'calculated'
+      ? <MaterialCalibration key={entry.id + selected.id} profile={selected} volumeCm3={result.volumeCm3} dimensions={result.dimensions} onApply={applyProfile} />
+      : null
+  }
 
   const hasFile = entries.length > 0
   const activeEntry = entries.length > 0 ? entries[entries.length - 1] : null
@@ -120,6 +132,7 @@ export default function App() {
             </div>
             <h1>{text.emptyTitle}</h1>
             <p>{desktop ? text.desktopEmptyDescription : text.emptyDescription}</p>
+            {materialSelector}
             <div className="empty-state-actions">
               <Button onClick={() => setLibraryOpen(true)}>
                 <FolderArchive aria-hidden="true" size={16} />
@@ -140,7 +153,9 @@ export default function App() {
             lengthUnit={lengthUnit}
             onWeightUnitChange={selectWeightUnit}
             onLengthUnitChange={selectLengthUnit}
-            onMaterialOpen={() => setMaterialOpen(true)}
+            onMaterialOpen={() => setMaterialEditor('edit')}
+            materialSelector={materialSelector}
+            calibrationFor={calibrationFor}
             entries={entries}
             requirements={requirements}
             display={display}
@@ -154,6 +169,7 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
+            calibration={calibrationFor(activeEntry)}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -162,7 +178,8 @@ export default function App() {
             onWeightUnitChange={selectWeightUnit}
             onLengthUnitChange={selectLengthUnit}
             onRequirementChange={range => setFileRequirements([activeEntry.id], range)}
-            onMaterialOpen={() => setMaterialOpen(true)}
+            onMaterialOpen={() => setMaterialEditor('edit')}
+            materialSelector={materialSelector}
             onOpenLibrary={() => setLibraryOpen(true)}
             onClose={() => remove(activeEntry.id)}
           />
@@ -213,13 +230,15 @@ export default function App() {
         )
       )}
 
-      {materialOpen && (
+      {materialEditor && (
         <MaterialDialog
-          value={material}
+          profile={materialEditor === 'edit' ? selected : null}
+          profiles={profiles}
+          allowBladeOnly={materialEditor === 'edit'}
           bladeWidthMm={blade.widthMm}
           onBladeWidthChange={blade.applyBladeWidth}
-          onApply={applyMaterial}
-          onDismiss={() => setMaterialOpen(false)}
+          onApply={applyProfile}
+          onDismiss={() => setMaterialEditor(null)}
           unitPreferences={!desktop ? (
             <DisplayUnitSettings
               weightUnit={weightUnit}

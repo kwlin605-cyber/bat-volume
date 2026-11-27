@@ -6,7 +6,7 @@ import { createDefaultBatchDisplay, createDefaultBatchSort, metricIds } from '..
 import { analyzeAnc } from '../src/domain/analyze'
 import type { AnalysisEntry } from '../src/services/analysis-state'
 import { readBatGrouping, saveBatGrouping } from '../src/services/bat-grouping-storage'
-import { readMaterialSettings, saveMaterialSettings } from '../src/services/material-storage'
+import { readMaterialLibrary, saveMaterialLibrary } from '../src/services/material-storage'
 import { readLengthUnit, saveLengthUnit } from '../src/services/length-unit-storage'
 import { readWeightUnit, saveWeightUnit } from '../src/services/weight-unit-storage'
 import { buildBatchView } from '../src/features/batch/view-model'
@@ -100,12 +100,12 @@ describe('grouping preference storage', () => {
     expect(readBatGrouping(storage).settings).toEqual(defaultBatGrouping)
     const settings = { diameterThresholdMm: 61.25, firstGroup: 'baseball' } as const
     expect(saveBatGrouping(storage, settings)).toBe(true)
-    saveMaterialSettings(storage, { referenceDensity: 0.7, volumeCm3: 3000, weightG: 2100, weightErrorPercent: -3 })
+    saveMaterialLibrary(storage, { selectedId: 'one', profiles: [{ id: 'one', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.7, weightG: 2100, weightErrorPercent: -3 }] })
     saveLengthUnit(storage, 'in'); saveWeightUnit(storage, 'both')
     const nextFiles = createDefaultBatchDisplay()
     expect(nextFiles.visible).toEqual(metricIds.filter(id => id !== 'balancePoint' && id !== 'moi'))
     expect(readBatGrouping(storage).settings).toEqual(settings)
-    expect(readMaterialSettings(storage).settings.referenceDensity).toBe(0.7)
+    expect(readMaterialLibrary(storage).library.profiles[0].referenceDensity).toBe(0.7)
     expect(readLengthUnit(storage).mode).toBe('in')
     expect(readWeightUnit(storage).mode).toBe('both')
   })

@@ -2,12 +2,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MaterialDialog } from '../src/features/batch/material-dialog'
-import { initialMaterialSettings } from '../src/config/weight'
 import { DisplayUnitSettings } from '../src/features/batch/display-unit-settings'
 import { text } from '../src/i18n/zh-TW'
 
 const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
-  value: initialMaterialSettings, bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
+  profile: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
   unitPreferences: createElement(DisplayUnitSettings, {
     weightUnit: 'g', lengthUnit: 'cm', massUnits: { balance: 'in', inertia: 'oz-in2' },
     onWeightUnitChange() {}, onLengthUnitChange() {}, onMassUnitsChange() {},
@@ -17,7 +16,7 @@ const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
 describe('settings dialog focus', () => {
   it('gives initial focus to the heading instead of a number input', () => {
     const markup = renderToStaticMarkup(createElement(MaterialDialog, {
-      value: initialMaterialSettings, onApply() {}, onDismiss() {},
+      profile: null, profiles: [], onApply() {}, onDismiss() {},
     }))
     const heading = markup.match(/<h2\b[^>]*>/)?.[0]
     expect(heading).toContain('tabindex="-1"')
@@ -35,7 +34,7 @@ describe('settings dialog focus', () => {
 describe('mobile settings presentation', () => {
   it('keeps desktop settings focused on the material form', () => {
     const markup = renderToStaticMarkup(createElement(MaterialDialog, {
-      value: initialMaterialSettings, bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
+      profile: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
     }))
     expect(markup).toContain(text.materialSettings)
     expect(markup).toContain(text.referenceDensity)
@@ -63,6 +62,9 @@ describe('mobile settings presentation', () => {
   it('keeps units outside the material form and renders the current unit choices', () => {
     const markup = mobileMarkup()
     const form = markup.match(/<form\b[\s\S]*?<\/form>/)![0]
+    expect(form).toContain(text.stockDiameter)
+    expect(form).toContain(text.stockLength)
+    expect(form).toContain(text.measuredWeightError)
     expect(form).toContain(text.referenceDensity)
     expect(form).toContain(text.bladeWidth)
     expect(form).toContain(text.applySettings)

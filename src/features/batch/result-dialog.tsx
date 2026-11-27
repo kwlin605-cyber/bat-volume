@@ -1,5 +1,5 @@
 import { displayFileName } from '../../lib/file-name'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { AnalysisEntry } from '../../services/analysis-state'
 import { ResultView } from '../../components/result-view'
@@ -12,8 +12,8 @@ import { initialMaterialSettings } from '../../config/weight'
 import { calculateBatProperties } from '../../domain/bat-properties'
 import { useDialogBackdrop } from '../../hooks/use-dialog-backdrop'
 
-export function ResultDialog({ entry, onDismiss, material = initialMaterialSettings, requirement = null, massUnits = defaultMassPropertyUnits }: {
-  entry: AnalysisEntry; onDismiss: () => void; material?: MaterialSettings; requirement?: WeightRange | null; massUnits?: MassPropertyUnits
+export function ResultDialog({ calibration, entry, onDismiss, material = initialMaterialSettings, requirement = null, massUnits = defaultMassPropertyUnits }: {
+  calibration?: ReactNode; entry: AnalysisEntry; onDismiss: () => void; material?: MaterialSettings; requirement?: WeightRange | null; massUnits?: MassPropertyUnits
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useDialogBackdrop()
@@ -30,5 +30,6 @@ export function ResultDialog({ entry, onDismiss, material = initialMaterialSetti
       </div>
     </div>
     <ResultView properties={calculateBatProperties(result, material, requirement)} massUnits={massUnits} state={entry.state} preview previewMode={preview.mode} />
+    {calibration}
   </dialog>
 }

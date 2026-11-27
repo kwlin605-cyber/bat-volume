@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { calculateMaterialWeight, estimateBatWeight, materialDensity, type MaterialSettings } from '../src/domain/weight'
+import { measuredCorrection, calculateMaterialWeight, estimateBatWeight, materialDensity, type MaterialSettings } from '../src/domain/weight'
 import { initialMaterialSettings, materialStorage } from '../src/config/weight'
-import { readMaterialSettings, saveMaterialSettings, type SettingsStorage } from '../src/services/material-storage'
+import { readMaterialLibrary, saveMaterialLibrary } from '../src/services/material-storage'
+import type { SettingsStorage } from '../src/services/settings-storage'
+import { materialForCalculation, saveProfile } from '../src/domain/material-profile'
 import { parseRequirement } from '../src/features/batch/weight-input'
 
 const material: MaterialSettings = { referenceDensity: 0.7, volumeCm3: 3000, weightG: null, weightErrorPercent: 0 }
@@ -11,8 +13,8 @@ describe('estimated bat weight', () => {
     expect(estimateBatWeight({ ...initialMaterialSettings, referenceDensity: 0.8 }, 1000)).toBe(800)
     expect(estimateBatWeight({ ...initialMaterialSettings, volumeCm3: null, weightG: 1800 }, 1000)).toBeNull()
   })
-  it('uses the prefilled material volume when a measured material weight is supplied', () => {
-    expect(estimateBatWeight({ ...initialMaterialSettings, weightG: 1800 }, 1000)).toBe(1000 * (1800 / 3725.6))
+  it('does not infer a cylinder volume from the raw weight alone', () => {
+    expect(estimateBatWeight({ ...initialMaterialSettings, weightG: 1800 }, 1000)).toBeNull()
   })
   it('uses actual density only when both material measurements are present', () => {
     expect(estimateBatWeight(material, 1000)).toBe(700)
@@ -101,57 +103,71 @@ describe('requirement draft validation', () => {
   it('automatically orders limits regardless of input sequence', () => { expect(parseRequirement('650', '600')).toEqual({ range: { min: 600, max: 650 } }) })
 })
 
-describe('versioned local material storage', () => {
+describe('named cylinder profiles', () => {
+  const profile = { id: 'maple', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.75, weightG: 2000, weightErrorPercent: -3.25 }
+  const empty = { profiles: [], selectedId: null }
+  const first = saveProfile(empty, profile)
   function memory(raw: string | null = null): SettingsStorage {
     const values = new Map<string, string>(raw === null ? [] : [[materialStorage.key, raw]])
     return { getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value) } }
   }
-  it('prefills only material volume and zero correction, and round-trips optional measurements', () => {
-    const storage = memory()
-    expect(readMaterialSettings(storage)).toEqual({ settings: initialMaterialSettings, unavailable: false })
-    expect(initialMaterialSettings).toEqual({ referenceDensity: null, volumeCm3: 3725.6, weightG: null, weightErrorPercent: 0 })
-    for (const settings of [material, { ...material, volumeCm3: null, weightG: 1800 }, { ...material, referenceDensity: 0.75, weightG: 1800 }]) {
-      expect(saveMaterialSettings(storage, settings)).toBe(true)
-      expect(readMaterialSettings(storage)).toEqual({ settings, unavailable: false })
+  it('starts empty and ignores previous single-material settings', () => {
+    for (const version of [1, 2, 3, 999]) {
+      expect(readMaterialLibrary(memory(JSON.stringify({ version, settings: material }))).library).toEqual(empty)
     }
+    expect(readMaterialLibrary(memory()).library).toEqual(empty)
+    expect(materialForCalculation(null).volumeCm3).toBeNull()
   })
-  it('serializes only material settings, without per-file requirements or other fields', () => {
+  it('restores all named sizes, the selected identity and full-precision corrections', () => {
+    const second = { ...profile, id: 'ash', name: '白蠟', diameterCm: 8, lengthCm: 92, referenceDensity: null, weightG: null }
+    const both = saveProfile(first, second)
+    const updated = saveProfile(both, { ...profile, name: '短楓木', weightErrorPercent: 1.234567 })
+    expect(updated.selectedId).toBe(profile.id)
+    expect(updated.profiles[1]).toEqual(second)
     const storage = memory()
-    saveMaterialSettings(storage, { ...material, requirements: { private: { min: 600, max: 650 } } } as MaterialSettings)
-    expect(JSON.parse(storage.getItem(materialStorage.key)!)).toEqual({ version: materialStorage.version, settings: material })
+    expect(saveMaterialLibrary(storage, updated)).toBe(true)
+    expect(readMaterialLibrary(storage)).toEqual({ library: updated, unavailable: false })
+    const raw = JSON.parse(storage.getItem(materialStorage.key)!)
+    expect(raw.library.profiles[0]).not.toHaveProperty('volumeCm3')
+    expect(materialForCalculation(profile).volumeCm3).toBeCloseTo(Math.PI * 3.5 ** 2 * 90, 10)
   })
-  it('preserves old material measurements and starts their new correction at zero', () => {
-    const old = { referenceDensity: 0.82, volumeCm3: 2800, weightG: 2100 }
-    const storage = memory(JSON.stringify({ version: 1, settings: old }))
-    expect(readMaterialSettings(storage).settings).toEqual({ ...old, weightErrorPercent: null })
-    const updated = { ...readMaterialSettings(storage).settings, weightErrorPercent: -3 }
-    expect(saveMaterialSettings(storage, updated)).toBe(true)
-    expect(readMaterialSettings(storage).settings).toEqual(updated)
-    expect(JSON.parse(storage.getItem(materialStorage.key)!).version).toBe(3)
-  })
-  it.each([2, 3])('preserves version %s settings and keeps cleared fields blank after reopening', version => {
-    const storage = memory(JSON.stringify({ version, settings: material }))
-    expect(readMaterialSettings(storage).settings).toEqual(material)
-    const cleared = { referenceDensity: null, volumeCm3: null, weightG: null, weightErrorPercent: null }
-    expect(saveMaterialSettings(storage, cleared)).toBe(true)
-    expect(readMaterialSettings(storage).settings).toEqual(cleared)
-  })
-  it('does not store invalid correction values or discard valid negative and decimal percentages', () => {
-    const storage = memory()
-    expect(saveMaterialSettings(storage, { ...material, weightErrorPercent: -100 })).toBe(false)
-    expect(saveMaterialSettings(storage, { ...material, weightErrorPercent: -3.25 })).toBe(true)
-    expect(readMaterialSettings(storage).settings.weightErrorPercent).toBe(-3.25)
-    expect(readMaterialSettings(memory(JSON.stringify({ version: 2, settings: { ...material, weightErrorPercent: -100 } }))).settings).toEqual(initialMaterialSettings)
-  })
-  it('handles corrupt data, unsupported versions and invalid values safely', () => {
-    expect(readMaterialSettings(memory('{')).settings).toEqual(initialMaterialSettings)
-    for (const data of [{ version: 999, settings: material }, { version: 1, settings: { ...material, referenceDensity: 0 } }, { version: 1, settings: { ...material, volumeCm3: -1 } }]) {
-      expect(readMaterialSettings(memory(JSON.stringify(data))).settings).toEqual(initialMaterialSettings)
+  it('rejects invalid dimensions, duplicate identities, dangling selection and invalid corrections', () => {
+    for (const invalid of [
+      { ...first, profiles: [profile, profile] }, { ...first, selectedId: 'missing' },
+      ...[{ lengthCm: 0 }, { diameterCm: -1 }, { weightErrorPercent: -100 }, { name: '   ' }, { diameterCm: 1e308 }]
+        .map(change => ({ ...first, profiles: [{ ...profile, ...change }] })),
+    ]) {
+      expect(saveMaterialLibrary(memory(), invalid)).toBe(false)
+      expect(readMaterialLibrary(memory(JSON.stringify({ version: materialStorage.version, library: invalid }))).library).toEqual(empty)
     }
+    expect(readMaterialLibrary(memory('{')).library).toEqual(empty)
+    const blocked = { getItem() { throw new Error() }, setItem() { throw new Error() } }
+    expect(readMaterialLibrary(blocked)).toEqual({ library: empty, unavailable: true })
+    expect(saveMaterialLibrary(blocked, first)).toBe(false)
   })
-  it('keeps calculations usable when browser storage is blocked', () => {
-    const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
-    expect(readMaterialSettings(blocked)).toEqual({ settings: initialMaterialSettings, unavailable: true })
-    expect(saveMaterialSettings(blocked, material)).toBe(false)
+  it('persists only the profile fields, excluding temporary measurements and file targets', () => {
+    const storage = memory()
+    const draft = { ...profile, finishedG: 850, requirements: { bat: { min: 850, max: 850 } } }
+    expect(saveMaterialLibrary(storage, saveProfile(empty, draft))).toBe(true)
+    expect(readMaterialLibrary(storage).library).toEqual(first)
+  })
+  const size = { lengthMm: 900, maximumDiameterMm: 70 }
+  it.each([[901, 70, 'materialTooShort'], [900, 70.01, 'materialTooThin'], [901, 71, 'materialTooShortAndThin']])(
+    'rejects insufficient stock even when its volume would be enough', (lengthMm, maximumDiameterMm, reason) => {
+      const dims = { lengthMm: Number(lengthMm), maximumDiameterMm: Number(maximumDiameterMm) }
+      const material = materialForCalculation(profile)
+      expect(calculateMaterialWeight(material, 1200, { min: 800, max: 800 }, dims)).toEqual({ kind: 'unavailable', reason })
+      expect(measuredCorrection(material, 1200, dims, 2000, 800)).toBeNull()
+    })
+  it('accepts exact-fit stock and calibrates from the raw measurement independently of previous corrections', () => {
+    const stock = materialForCalculation(profile)
+    const volume = stock.volumeCm3! / 3
+    const correction = measuredCorrection(stock, volume, size, 2400, 816)!
+    expect(correction).toBeCloseTo(2, 11)
+    expect(measuredCorrection({ ...stock, weightErrorPercent: correction }, volume, size, 2400, 816)).toBe(correction)
+    const result = calculateMaterialWeight({ ...stock, weightErrorPercent: correction }, volume, { min: 816, max: 816 }, size)
+    expect(result.kind).toBe('recommended')
+    if (result.kind === 'recommended') expect(result.range.min).toBeCloseTo(2400, 10)
+    expect(measuredCorrection(stock, volume, size, 0, 816)).toBeNull()
   })
 })

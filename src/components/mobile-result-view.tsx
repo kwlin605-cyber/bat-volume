@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Plus, Settings2, X } from 'lucide-react'
 import type { AnalysisEntry } from '../services/analysis-state'
 import type { MaterialSettings, WeightRange } from '../domain/weight'
 import { calculateMaterialWeight } from '../domain/weight'
 import type { WeightDisplayMode } from '../domain/weight-unit'
 import type { LengthDisplayMode } from '../domain/length-unit'
+import { materialWeightNotice } from '../lib/material-weight-notice'
 import { weightDisplay, weightHeaderUnit, weightUnitLabel } from '../lib/weight-display'
 import { lengthDisplay } from '../lib/length-display'
 import { formatCoordinate, formatDimension, formatVolume } from '../lib/format'
@@ -27,6 +28,8 @@ interface Props {
   onWeightUnitChange?: (unit: WeightDisplayMode) => void
   onLengthUnitChange?: (unit: LengthDisplayMode) => void
   onRequirementChange?: (range: WeightRange | null) => void
+  materialSelector?: ReactNode
+  calibration?: ReactNode
   onMaterialOpen: () => void
   onOpenLibrary: () => void
   onClose?: () => void
@@ -39,6 +42,8 @@ export function MobileResultView({
   lengthUnit,
   requirement = null,
   onRequirementChange,
+  materialSelector,
+  calibration,
   onMaterialOpen,
   onOpenLibrary,
   onClose,
@@ -59,14 +64,12 @@ export function MobileResultView({
   const calculated = result?.status === 'calculated'
   const properties = calculateBatProperties(result, material, requirement)
 
-  // Has material been configured?
-  const hasMaterial = material.referenceDensity !== null || (material.volumeCm3 !== null && material.weightG !== null)
-
   // When a requirement is set, we calculate material weight based on requirement
   const materialCalc = calculated && result
-    ? calculateMaterialWeight(material, result.volumeCm3, requirement)
+    ? calculateMaterialWeight(material, result.volumeCm3, requirement, result.dimensions)
     : null
 
+  const notice = materialWeightNotice(materialCalc, Boolean(requirement))
   const batWeightFormatted = properties.weightG
     ? weightDisplay(properties.weightG.min, properties.weightG.max, 'g')
     : null
@@ -213,6 +216,7 @@ export function MobileResultView({
 
       {/* Main Content */}
       <main className="mobile-view-content">
+        {materialSelector}
         {state.status === 'loading' ? (
           <div className="mobile-card mobile-loading-card">
             <LoaderCircle className="spin text-[color:var(--ui-controlMuted)]" size={26} aria-hidden="true" />
@@ -270,8 +274,8 @@ export function MobileResultView({
                           {weightUnit === 'both' ? text.ounceUnit : weightUnitLabel(weightUnit)}
                         </small>
                       </>
-                    ) : materialCalc?.kind === 'unavailable' && materialCalc.reason === 'materialTooSmall' ? (
-                      <span className="mobile-weight-val text-[color:var(--ui-warningText)] text-sm">{text.materialTooSmall}</span>
+                    ) : notice ? (
+                      <span className="mobile-weight-val text-[color:var(--ui-warningText)] text-sm">{notice}</span>
                     ) : (
                       <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
                     )}
@@ -351,6 +355,7 @@ export function MobileResultView({
               )}
             </section>
 
+            {calibration}
             {/* Geometry Dimensions Card */}
             <section className="mobile-card mobile-dimensions-card">
               <dl className="mobile-dims-list">

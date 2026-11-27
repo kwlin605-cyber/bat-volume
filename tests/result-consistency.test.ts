@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { materialForCalculation } from '../src/domain/material-profile'
+import { text } from '../src/i18n/zh-TW'
+import { createExcelReport } from '../src/reports/excel-report'
+import { buildPdfLayout } from '../src/reports/pdf-layout'
 import { analyzeAnc } from '../src/domain/analyze'
 import { createBatGeometry } from '../src/components/bat-geometry'
 import { MobileResultView } from '../src/components/mobile-result-view'
@@ -60,4 +64,26 @@ describe('cut result shared by desktop, mobile, weights and the trimmed mesh', (
       }
     } finally { geometry.dispose() }
   })
+})
+
+it('keeps the target and explains undersized stock on both screens and in both report formats', () => {
+  const raw = readFileSync(new URL('./fixtures/case-001.anc', import.meta.url), 'utf8')
+  const result = analyzeAnc(raw, { name: 'sample.anc', size: raw.length }, undefined, undefined, 5)
+  if (result.status !== 'calculated') throw new Error('Expected a calculated bat')
+  const entry = { id: 'bat', source: result.source, state: { status: 'result' as const, result } }
+  const requirement = { min: 850, max: 850 }
+  const material = materialForCalculation({ id: 'short', name: '短料', diameterCm: 9, lengthCm: 80, referenceDensity: null, weightG: null, weightErrorPercent: 0 })
+  const view = buildBatchView([entry], ['batWeight', 'materialWeight'], { key: 'name', direction: 'asc' }, { material, requirements: { bat: requirement } })
+  const row = view.rows[0]
+  expect(row.cells.batWeight.value).toBe(850)
+  expect(row.cells.materialWeight).toMatchObject({ value: null, caption: text.materialTooShort })
+  const markup = renderToStaticMarkup(createElement(MobileResultView, {
+    entry, material, requirement, weightUnit: 'g', lengthUnit: 'cm', onMaterialOpen() {}, onOpenLibrary() {},
+  }))
+  expect(markup).toContain(text.materialTooShort)
+  const pdf = buildPdfLayout(view, 'portrait', value => value.length * 8)
+  expect(pdf.pages[0].rows[0].row.cells.materialWeight.caption).toBe(text.materialTooShort)
+  const sheet = createExcelReport(view).worksheets[0]
+  const materialColumn = view.columns.findIndex(column => column.id === 'materialWeight') + 2
+  expect(sheet.getRow(2).getCell(materialColumn).text).toContain(text.materialTooShort)
 })
