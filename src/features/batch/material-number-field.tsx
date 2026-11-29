@@ -1,11 +1,13 @@
+import { useId } from 'react'
 import { text } from '../../i18n/zh-TW'
 
-export function NumberField({ label, unit, value, change, optional = false }: {
-  label: string; unit: string; value: string; change: (value: string) => void; optional?: boolean
+export function NumberField({ label, unit, value, change, optional = false, signed = false }: {
+  label: string; unit: string; value: string; change: (value: string) => void; optional?: boolean; signed?: boolean
 }) {
+  const unitId = useId()
   return <label className="material-field"><span>{label}</span><div>
-    <input type="number" step="any" aria-label={label} placeholder={optional ? text.optionalField : undefined}
+    <input type="number" step="any" inputMode={signed ? 'text' : 'decimal'} aria-label={label} aria-describedby={unitId} placeholder={optional ? text.optionalField : undefined}
       value={value} onChange={event => change(event.target.value)} />
-    <small>{unit}</small>
+    <small id={unitId}>{unit}</small>
   </div></label>
 }

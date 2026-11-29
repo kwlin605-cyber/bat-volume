@@ -98,11 +98,9 @@
 .material-field small { min-width: 49px; color: var(--color-subtle); font-size: 12px; }
 .effective-density { margin: 0 0 18px; font-size: 12px; color: var(--ui-densityText); }
 .material-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 24px; }
-.material-actions button { padding: 9px 17px; border: 1px solid var(--ui-tableBorder); border-radius: 8px; background: var(--color-white); color: var(--ui-cancelText); font: inherit; font-size: 13px; cursor: pointer; }
-.material-actions button[type=submit] { background: var(--color-accent); color: var(--color-white); border-color: var(--color-accent); }
 @media (max-width: 1023px) {
   .material-dialog { max-height: 90dvh; overflow-y: auto; padding: 22px 20px; }
-  .material-field input, .material-actions button { min-height: 44px; }
+  .material-field input { min-height: 44px; }
   .settings-close { width: 44px; height: 44px; }
 }
 .filename-button { font: inherit; font-size: var(--batch-filename-size); font-weight: var(--batch-filename-weight); line-height: 1.7; text-align: left; color: var(--color-muted); background: none; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
@@ -180,16 +178,17 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .material-picker { margin: 0 0 16px; font-size: 14px; }
 .material-picker label { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; }
 .material-picker select { min-width: 0; max-width: min(60vw, 22rem); }
-.material-picker select, .material-picker button, .material-calibration > button {
+.material-picker select {
   border: 1px solid var(--ui-materialInputBorder); background: var(--color-surface); color: var(--ui-materialText);
   border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer;
 }
 .material-optional { margin: 0 0 18px; }
+.mobile-view-content > .material-picker, .mobile-view-content > .material-calibration { margin: 0; }
 .material-optional summary { cursor: pointer; font-size: 13px; margin-bottom: 12px; }
 .material-calibration { margin: 12px 0; font-size: 14px; }
 .material-calibration form { max-width: 26rem; margin-top: 12px; }
 .material-calibration strong { display: block; margin-bottom: 12px; overflow-wrap: anywhere; }
-.material-calibration .material-actions button:disabled { opacity: .5; }
 @media (max-width:1023px) {
-  .material-picker select, .material-picker button, .material-calibration > button { min-height: 44px; }
+  .material-picker select, .material-optional summary { min-height: 44px; }
+  .material-optional summary { align-content: center; }
 }

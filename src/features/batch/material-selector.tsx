@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import type { MaterialProfile } from '../../domain/material-profile'
 import { text } from '../../i18n/zh-TW'
 
@@ -17,7 +18,7 @@ export function MaterialSelector({ profiles, selected, onSelect, onEdit, onAdd }
         <option value="edit">{text.editMaterial}</option>
         <option value="add">{text.newMaterial}</option>
       </select>
-    </label> : <button type="button" className="material-settings-button" onClick={onAdd}>{text.newMaterial}</button>}
+    </label> : <Button type="button" variant="outline" onClick={onAdd}>{text.newMaterial}</Button>}
   </div>
 }
 
