@@ -41,5 +41,5 @@ export function materialForCalculation(profile: MaterialProfile | null): Materia
 export function saveProfile(library: MaterialLibrary, profile: MaterialProfile): MaterialLibrary {
   const exists = library.profiles.some(item => item.id === profile.id)
   const profiles = exists ? library.profiles.map(item => item.id === profile.id ? profile : item) : [...library.profiles, profile]
-  return { profiles, selectedId: profile.id }
+  return { profiles, selectedId: exists ? library.selectedId : profile.id }
 }

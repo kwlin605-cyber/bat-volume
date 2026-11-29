@@ -1,13 +1,82 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { MaterialProfile } from '../../domain/material-profile'
 import { text } from '../../i18n/zh-TW'
-import { MaterialSettingsForm, type MaterialSettingsFormProps } from './material-settings-form'
+import { formatCorrectionPercent } from '../../lib/format'
+import { BladeWidthSettings } from './blade-width-settings'
+import { MaterialSelector } from './material-selector'
+import { MaterialSettingsForm } from './material-settings-form'
 import { SettingsDialog } from './settings-dialog'
 
-export function MaterialDialog({ unitPreferences, ...props }: MaterialSettingsFormProps & { unitPreferences?: ReactNode }) {
+interface Props {
+  selected: MaterialProfile | null
+  profiles: readonly MaterialProfile[]
+  onSelect: (id: string) => void
+  onApply: (profile: MaterialProfile) => void
+  onDismiss: () => void
+  bladeWidthMm: number
+  onBladeWidthChange: (width: number) => void
+  unitPreferences?: ReactNode
+  calibration?: ReactNode
+  storageUnavailable?: boolean
+}
+
+export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismiss, bladeWidthMm,
+  onBladeWidthChange, unitPreferences, calibration, storageUnavailable }: Props) {
+  const mobile = Boolean(unitPreferences)
+  const [expanded, setExpanded] = useState(false)
+  const [editor, setEditor] = useState<{ profile: MaterialProfile | null } | null>(null)
+  const [notice, setNotice] = useState('')
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const toggle = useRef<HTMLButtonElement | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const workspace = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (editor) heading.current?.focus()
+    else if (opener.current) {
+      const target = opener.current.getClientRects().length ? opener.current :
+        toggle.current ?? workspace.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')
+      target?.focus()
+      opener.current = null
+    }
+  }, [editor])
+  const showDetail = !mobile || !expanded
   return (
-    <SettingsDialog title={unitPreferences ? text.settings : text.materialSettings} onDismiss={props.onDismiss}
+    <SettingsDialog title={mobile ? text.settings : text.materialSettings} onDismiss={onDismiss}
       secondaryPage={unitPreferences ? { primaryLabel: text.materialSettings, label: text.displayUnits, content: unitPreferences } : undefined}>
-      <MaterialSettingsForm {...props} />
+      <div className="wood-workspace" ref={workspace}>
+        <div hidden={mobile && !!editor}>
+          <MaterialSelector profiles={profiles} selected={selected} mobile={mobile} expanded={expanded}
+            disabled={!!editor} toggleRef={toggle} onToggle={() => { setExpanded(!expanded); setNotice('') }}
+            onSelect={id => { onSelect(id); setExpanded(false); setNotice(''); toggle.current?.focus() }}
+            onEdit={(profile, button) => { opener.current = button; setEditor({ profile }); setNotice('') }} />
+        </div>
+        <div className="wood-detail" hidden={!editor && !showDetail}>
+          {editor ? <>
+            <h3 ref={heading} tabIndex={-1}>{editor.profile ? text.editNamedMaterial(editor.profile.name) : text.newMaterial}</h3>
+            {selected && <p className="wood-current">{text.currentMaterialName(selected.name)}</p>}
+            <MaterialSettingsForm profile={editor.profile} profiles={profiles} onDismiss={() => setEditor(null)}
+              onApply={profile => {
+                onApply(profile)
+                setExpanded(mobile && !!editor.profile)
+                setEditor(null)
+                setNotice(text.materialSaved(profile.name))
+              }} />
+          </> : <>
+            {selected && <>
+              {!mobile && <h3>{text.currentMaterialName(selected.name)}</h3>}
+              <dl className="wood-dimensions">
+                <div><dt>{text.stockDiameter}</dt><dd>{selected.diameterCm} {text.centimetreUnit}</dd></div>
+                <div><dt>{text.stockLength}</dt><dd>{selected.lengthCm} {text.centimetreUnit}</dd></div>
+                <div><dt>{text.measuredWeightError}</dt><dd>{formatCorrectionPercent(selected.weightErrorPercent)}{text.percentUnit}</dd></div>
+              </dl>
+              {calibration}
+            </>}
+            <BladeWidthSettings width={bladeWidthMm} onApply={onBladeWidthChange} />
+          </>}
+        </div>
+      </div>
+      <p className="wood-status" role="status">{storageUnavailable ? '' : notice}</p>
+      {storageUnavailable && <p className="weight-input-error" role="alert">{text.storageUnavailable}</p>}
     </SettingsDialog>
   )
 }

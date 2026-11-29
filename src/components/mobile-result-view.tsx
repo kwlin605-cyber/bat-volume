@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Plus, Settings2, X } from 'lucide-react'
 import type { AnalysisEntry } from '../services/analysis-state'
 import type { MaterialSettings, WeightRange } from '../domain/weight'
@@ -28,8 +28,6 @@ interface Props {
   onWeightUnitChange?: (unit: WeightDisplayMode) => void
   onLengthUnitChange?: (unit: LengthDisplayMode) => void
   onRequirementChange?: (range: WeightRange | null) => void
-  materialSelector?: ReactNode
-  calibration?: ReactNode
   onMaterialOpen: () => void
   onOpenLibrary: () => void
   onClose?: () => void
@@ -42,8 +40,6 @@ export function MobileResultView({
   lengthUnit,
   requirement = null,
   onRequirementChange,
-  materialSelector,
-  calibration,
   onMaterialOpen,
   onOpenLibrary,
   onClose,
@@ -216,7 +212,6 @@ export function MobileResultView({
 
       {/* Main Content */}
       <main className="mobile-view-content">
-        {materialSelector}
         {state.status === 'loading' ? (
           <div className="mobile-card mobile-loading-card">
             <LoaderCircle className="spin text-[color:var(--ui-controlMuted)]" size={26} aria-hidden="true" />
@@ -355,7 +350,6 @@ export function MobileResultView({
               )}
             </section>
 
-            {calibration}
             {/* Geometry Dimensions Card */}
             <section className="mobile-card mobile-dimensions-card">
               <dl className="mobile-dims-list">

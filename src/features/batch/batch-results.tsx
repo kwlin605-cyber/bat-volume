@@ -27,7 +27,7 @@ export default function BatchResults({
   onWeightUnitChange: selectMode,
   onLengthUnitChange: selectLengthUnit,
   onMaterialOpen,
-  materialSelector,
+  settingsLabel,
   calibrationFor,
   entries,
   requirements,
@@ -48,7 +48,7 @@ export default function BatchResults({
   lengthUnit: LengthDisplayMode
   onWeightUnitChange: (value: WeightDisplayMode) => void
   onLengthUnitChange: (value: LengthDisplayMode) => void
-  materialSelector?: ReactNode
+  settingsLabel?: string
   calibrationFor?: (entry: AnalysisEntry) => ReactNode
   onMaterialOpen: () => void
   entries: AnalysisEntry[]
@@ -85,10 +85,9 @@ export default function BatchResults({
         massUnits={massUnits} onMassUnitsChange={next => { selection.cancel(); onMassUnitsChange(next) }} grouping={grouping} onGroupingChange={next => { selection.cancel(); applyGrouping(next) }}
         showMeasurementDistances={showMeasurementDistances} onMeasurementDistancesChange={show => { selection.cancel(); onDisplayChange({ ...display, showMeasurementDistances: show }) }}
         onVisibleChange={columns => { selection.cancel(); onDisplayChange({ ...display, visible: columns }) }} onSortChange={next => { selection.cancel(); onSortChange(next) }} onUnitChange={selectMode}
-        onMaterialOpen={() => { selection.cancel(); onMaterialOpen() }} onExport={format => { selection.cancel(); setReport({ format, view }) }} />
+        settingsLabel={settingsLabel} onMaterialOpen={() => { selection.cancel(); onMaterialOpen() }} onExport={format => { selection.cancel(); setReport({ format, view }) }} />
     </div>
 
-    {materialSelector}
     {groupingStorageUnavailable && <p className="report-error" role="alert">{text.storageUnavailable}</p>}
     <div className={`batch-table-area ${removing ? 'is-removing' : ''}`} ref={areaRef}><div className="batch-table-wrap" style={{ width: layout.width + 2 + (removing ? 48 : 0) }}>
       <table className={`batch-table ${selection.dragging ? 'is-selecting' : ''}`} style={{ width: layout.width + (removing ? 48 : 0) }}>

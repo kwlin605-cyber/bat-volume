@@ -20,6 +20,7 @@ interface Props {
   visible: readonly MetricId[]; sort: BatchSort; sortLabel: string; weightUnit: WeightDisplayMode
   showMeasurementDistances: boolean; onMeasurementDistancesChange: (show: boolean) => void
   pending: boolean
+  settingsLabel?: string
   lengthUnit: LengthDisplayMode; onLengthUnitChange: (mode: LengthDisplayMode) => void
   onVisibleChange: (visible: MetricId[]) => void; onSortChange: (sort: BatchSort) => void
   onUnitChange: (mode: WeightDisplayMode) => void; onMaterialOpen: () => void
@@ -29,7 +30,7 @@ interface Props {
 
 /** Display controls own their menus; calculations and report generation stay with the results. */
 export function BatchToolbar({ visible, sort, sortLabel, weightUnit, lengthUnit, pending, massUnits, onMassUnitsChange,
-  onVisibleChange, onSortChange, onUnitChange, onLengthUnitChange, onMaterialOpen, onExport, grouping, onGroupingChange, showMeasurementDistances, onMeasurementDistancesChange }: Props) {
+  onVisibleChange, onSortChange, onUnitChange, onLengthUnitChange, onMaterialOpen, settingsLabel = text.materialSettings, onExport, grouping, onGroupingChange, showMeasurementDistances, onMeasurementDistancesChange }: Props) {
   const toolbar = useRef<HTMLDivElement>(null)
   const sortMenu = useRef<HTMLDetailsElement>(null)
   const downloadMenu = useRef<HTMLDetailsElement>(null)
@@ -40,7 +41,7 @@ export function BatchToolbar({ visible, sort, sortLabel, weightUnit, lengthUnit,
     onExport(format)
   }
   return <div className="batch-tools" ref={toolbar}>
-    <button type="button" className="material-settings-button" onClick={onMaterialOpen}><Settings2 size={15} />{text.materialSettings}</button>
+    <button type="button" className="material-settings-button" onClick={onMaterialOpen} title={settingsLabel}><Settings2 size={15} aria-hidden="true" /><span>{settingsLabel}</span></button>
     <details className="column-menu"><summary><SlidersHorizontal size={15} />{text.visibleInformation}<ChevronDown size={13} /></summary><div className="column-popover">
       <WeightUnitSelector value={weightUnit} onChange={onUnitChange} />
       <MassPropertyUnitSelectors value={massUnits} onChange={onMassUnitsChange} />

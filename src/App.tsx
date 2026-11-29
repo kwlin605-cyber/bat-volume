@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { FileUp, FolderArchive, LoaderCircle, Plus, ShieldCheck } from 'lucide-react'
+import { FileUp, FolderArchive, LoaderCircle, Plus, Settings2, ShieldCheck } from 'lucide-react'
 import { Button } from './components/ui/button'
 import BatchResults from './features/batch/batch-results'
 import { useBatchSession } from './hooks/use-batch-session'
@@ -9,7 +9,6 @@ import { useDesktop } from './hooks/use-desktop'
 import { useMaterialSettings } from './features/batch/use-material-settings'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
-import { MaterialSelector } from './features/batch/material-selector'
 import { MaterialCalibration } from './features/batch/material-calibration'
 import type { AnalysisEntry } from './services/analysis-state'
 import { MaterialDialog } from './features/batch/material-dialog'
@@ -49,9 +48,8 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
-  const [materialEditor, setMaterialEditor] = useState<'add' | 'edit' | null>(null)
-  const materialSelector = <MaterialSelector profiles={profiles} selected={selected} onSelect={selectProfile}
-    onAdd={() => setMaterialEditor('add')} onEdit={() => setMaterialEditor('edit')} />
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
   function calibrationFor(entry: AnalysisEntry) {
     const result = entry.state.status === 'result' ? entry.state.result : null
@@ -132,7 +130,9 @@ export default function App() {
             </div>
             <h1>{text.emptyTitle}</h1>
             <p>{desktop ? text.desktopEmptyDescription : text.emptyDescription}</p>
-            {materialSelector}
+            <Button className="material-entry" variant="outline" onClick={() => setSettingsOpen(true)}>
+              <Settings2 aria-hidden="true" />{settingsLabel}
+            </Button>
             <div className="empty-state-actions">
               <Button onClick={() => setLibraryOpen(true)}>
                 <FolderArchive aria-hidden="true" size={16} />
@@ -153,8 +153,8 @@ export default function App() {
             lengthUnit={lengthUnit}
             onWeightUnitChange={selectWeightUnit}
             onLengthUnitChange={selectLengthUnit}
-            onMaterialOpen={() => setMaterialEditor('edit')}
-            materialSelector={materialSelector}
+            onMaterialOpen={() => setSettingsOpen(true)}
+            settingsLabel={settingsLabel}
             calibrationFor={calibrationFor}
             entries={entries}
             requirements={requirements}
@@ -169,7 +169,6 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
-            calibration={calibrationFor(activeEntry)}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -178,8 +177,7 @@ export default function App() {
             onWeightUnitChange={selectWeightUnit}
             onLengthUnitChange={selectLengthUnit}
             onRequirementChange={range => setFileRequirements([activeEntry.id], range)}
-            onMaterialOpen={() => setMaterialEditor('edit')}
-            materialSelector={materialSelector}
+            onMaterialOpen={() => setSettingsOpen(true)}
             onOpenLibrary={() => setLibraryOpen(true)}
             onClose={() => remove(activeEntry.id)}
           />
@@ -230,15 +228,17 @@ export default function App() {
         )
       )}
 
-      {materialEditor && (
+      {settingsOpen && (
         <MaterialDialog
-          profile={materialEditor === 'edit' ? selected : null}
+          selected={selected}
           profiles={profiles}
-          allowBladeOnly={materialEditor === 'edit'}
+          onSelect={selectProfile}
+          calibration={!desktop && activeEntry ? calibrationFor(activeEntry) : null}
+          storageUnavailable={materialStorageUnavailable || blade.storageUnavailable}
           bladeWidthMm={blade.widthMm}
           onBladeWidthChange={blade.applyBladeWidth}
           onApply={applyProfile}
-          onDismiss={() => setMaterialEditor(null)}
+          onDismiss={() => setSettingsOpen(false)}
           unitPreferences={!desktop ? (
             <DisplayUnitSettings
               weightUnit={weightUnit}

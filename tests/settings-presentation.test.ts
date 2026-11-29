@@ -2,11 +2,14 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MaterialDialog } from '../src/features/batch/material-dialog'
+import { MaterialSettingsForm } from '../src/features/batch/material-settings-form'
 import { DisplayUnitSettings } from '../src/features/batch/display-unit-settings'
 import { text } from '../src/i18n/zh-TW'
 
+const empty = { selected: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {}, onSelect() {} }
+const profile = { id: 'wood', name: '楓木', lengthCm: 90, diameterCm: 7, referenceDensity: null, weightG: null, weightErrorPercent: 0 }
 const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
-  profile: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
+  ...empty, selected: profile, profiles: [profile],
   unitPreferences: createElement(DisplayUnitSettings, {
     weightUnit: 'g', lengthUnit: 'cm', massUnits: { balance: 'in', inertia: 'oz-in2' },
     onWeightUnitChange() {}, onLengthUnitChange() {}, onMassUnitsChange() {},
@@ -15,9 +18,7 @@ const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
 
 describe('settings dialog focus', () => {
   it('gives initial focus to the heading instead of a number input', () => {
-    const markup = renderToStaticMarkup(createElement(MaterialDialog, {
-      profile: null, profiles: [], onApply() {}, onDismiss() {},
-    }))
+    const markup = renderToStaticMarkup(createElement(MaterialDialog, empty))
     const heading = markup.match(/<h2\b[^>]*>/)?.[0]
     expect(heading).toContain('tabindex="-1"')
     expect(heading).toContain('autofocus=""')
@@ -26,7 +27,7 @@ describe('settings dialog focus', () => {
 
   it.each([[2.345678, '2.35'], [-99.9999, '-99.9999']])('opens a readable, valid error field for %s percent', (percent, expected) => {
     const profile = { id: 'wood', name: '木料', lengthCm: 90, diameterCm: 7, referenceDensity: null, weightG: null, weightErrorPercent: percent }
-    const markup = renderToStaticMarkup(createElement(MaterialDialog, { profile, profiles: [profile], onApply() {}, onDismiss() {} }))
+    const markup = renderToStaticMarkup(createElement(MaterialSettingsForm, { profile, profiles: [profile], onApply() {}, onDismiss() {} }))
     const field = markup.match(/<input[^>]*aria-label="實測重量誤差"[^>]*>/)?.[0]
     expect(field).toContain(`value="${expected}"`)
   })
@@ -39,15 +40,24 @@ describe('settings dialog focus', () => {
 })
 
 describe('mobile settings presentation', () => {
-  it('keeps desktop settings focused on the material form', () => {
-    const markup = renderToStaticMarkup(createElement(MaterialDialog, {
-      profile: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {},
-    }))
+  it('offers the first wood and shared blade settings even without an active wood', () => {
+    const markup = renderToStaticMarkup(createElement(MaterialDialog, empty))
     expect(markup).toContain(text.materialSettings)
-    expect(markup).toContain(text.referenceDensity)
+    expect(markup).toContain(text.firstMaterial)
     expect(markup).toContain(text.bladeWidth)
     expect(markup).not.toContain('role="tab"')
     expect(markup).not.toContain('unit-selector')
+  })
+
+  it('shows desktop selection and independent edit actions, and starts the mobile list collapsed', () => {
+    const markup = renderToStaticMarkup(createElement(MaterialDialog, { ...empty, selected: profile, profiles: [profile] }))
+    expect(markup).toContain(text.materialSize(7, 90))
+    expect(markup).toContain(text.editNamedMaterial(profile.name))
+    expect(markup).toContain('aria-pressed="true"')
+    expect(markup).not.toContain('aria-expanded="false"')
+    const mobile = mobileMarkup()
+    const listId = mobile.match(/aria-expanded="false" aria-controls="([^"]+)"/)![1]
+    expect(mobile).toContain(`id="${listId}" hidden=""`)
   })
 
   it('opens on the material tab with correctly connected tab panels', () => {
@@ -68,13 +78,14 @@ describe('mobile settings presentation', () => {
 
   it('keeps units outside the material form and renders the current unit choices', () => {
     const markup = mobileMarkup()
-    const form = markup.match(/<form\b[\s\S]*?<\/form>/)![0]
+    const form = renderToStaticMarkup(createElement(MaterialSettingsForm, { profile, profiles: [profile], onApply() {}, onDismiss() {} }))
     expect(form).toContain(text.stockDiameter)
     expect(form).toContain(text.stockLength)
     expect(form).toContain(text.measuredWeightError)
     expect(form).toContain(text.referenceDensity)
-    expect(form).toContain(text.bladeWidth)
-    expect(form).toContain(text.applySettings)
+    expect(form).not.toContain(text.bladeWidth)
+    expect(markup).toContain(text.bladeWidth)
+    expect(form).toContain(text.saveMaterial)
     expect(form).not.toContain('unit-selector')
     const units = markup.slice(markup.indexOf('class="settings-unit-preferences"'))
     expect(units.match(/<fieldset/g)).toHaveLength(4)

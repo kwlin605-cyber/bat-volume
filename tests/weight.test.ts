@@ -122,7 +122,9 @@ describe('named cylinder profiles', () => {
     const second = { ...profile, id: 'ash', name: '白蠟', diameterCm: 8, lengthCm: 92, referenceDensity: null, weightG: null }
     const both = saveProfile(first, second)
     const updated = saveProfile(both, { ...profile, name: '短楓木', weightErrorPercent: 1.234567 })
-    expect(updated.selectedId).toBe(profile.id)
+    expect(both.selectedId).toBe(second.id)
+    expect(updated.selectedId).toBe(second.id)
+    expect(updated.profiles[0]).toMatchObject({ name: '短楓木', weightErrorPercent: 1.234567 })
     expect(updated.profiles[1]).toEqual(second)
     const storage = memory()
     expect(saveMaterialLibrary(storage, updated)).toBe(true)
