@@ -19,6 +19,7 @@ import { DisplayUnitSettings } from './features/batch/display-unit-settings'
 import { PresetLibraryDialog } from './components/preset-library-dialog'
 import { MobilePresetDrawer } from './components/mobile-preset-drawer'
 import { MobileResultView } from './components/mobile-result-view'
+import { GoogleSheetDialog } from './components/google-sheet-dialog'
 import { text } from './i18n/zh-TW'
 import { useMassPropertyUnits } from './hooks/use-mass-property-units'
 
@@ -52,6 +53,8 @@ export default function App() {
   const [removing, setRemoving] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetButton = <Button type="button" variant="outline" onClick={() => setSheetOpen(true)}>{text.sheetConnection}</Button>
   const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
   const weighing = useWeighingPreferences()
@@ -155,6 +158,7 @@ export default function App() {
                 {text.uploadFromDevice}
               </Button>
             </div>
+            {sheetButton}
           </section>
         ) : desktop ? (
           <BatchResults
@@ -174,6 +178,7 @@ export default function App() {
                 {entries.map(e => <option key={e.id} value={e.id}>{displayFileName(e.source.name)}{e.origin?.kind === 'preset' ? ' · ' + e.origin.label : ''}</option>)}
               </select></label>
               {recordPanel(recordEntry)}
+              {sheetButton}
             </div>}
             entries={entries}
             requirements={requirements}
@@ -188,7 +193,7 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
-            recordPanel={recording ? recordPanel(activeEntry) : null}
+            recordPanel={recording ? <>{recordPanel(activeEntry)}{sheetButton}</> : null}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -248,6 +253,7 @@ export default function App() {
         )
       )}
 
+      {sheetOpen && <GoogleSheetDialog onDismiss={() => setSheetOpen(false)} />}
       {settingsOpen && (
         <MaterialDialog
           selected={selected}
