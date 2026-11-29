@@ -12,22 +12,23 @@ interface Props {
   selected: MaterialProfile | null
   profiles: readonly MaterialProfile[]
   onSelect: (id: string) => void
-  onApply: (profile: MaterialProfile) => void
+  onApply: (profile: MaterialProfile, original: MaterialProfile | null) => string | void
   onDismiss: () => void
   bladeWidthMm: number
-  onBladeWidthChange: (width: number) => void
+  onBladeWidthChange: (width: number) => boolean | void
   unitPreferences?: ReactNode
   position?: StockPosition
-  onPosition?: (value: StockPosition) => void
+  onPosition?: (value: StockPosition) => boolean | void
+  onMachineSaved?: () => void
+  syncControls?: ReactNode
   storageUnavailable?: boolean
 }
 
 export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismiss, bladeWidthMm,
-  onBladeWidthChange, unitPreferences, position, onPosition, storageUnavailable }: Props) {
+  onBladeWidthChange, unitPreferences, position, onPosition, onMachineSaved, syncControls, storageUnavailable }: Props) {
   const mobile = Boolean(unitPreferences)
   const [expanded, setExpanded] = useState(false)
   const [editor, setEditor] = useState<{ profile: MaterialProfile | null } | null>(null)
-  const [notice, setNotice] = useState('')
   const opener = useRef<HTMLButtonElement | null>(null)
   const toggle = useRef<HTMLButtonElement | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -48,9 +49,9 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
       <div className="wood-workspace" ref={workspace}>
         <div hidden={mobile && !!editor}>
           <MaterialSelector profiles={profiles} selected={selected} mobile={mobile} expanded={expanded}
-            disabled={!!editor} toggleRef={toggle} onToggle={() => { setExpanded(!expanded); setNotice('') }}
-            onSelect={id => { onSelect(id); setExpanded(false); setNotice(''); toggle.current?.focus() }}
-            onEdit={(profile, button) => { opener.current = button; setEditor({ profile }); setNotice('') }} />
+            disabled={!!editor} toggleRef={toggle} onToggle={() => setExpanded(!expanded)}
+            onSelect={id => { onSelect(id); setExpanded(false); toggle.current?.focus() }}
+            onEdit={(profile, button) => { opener.current = button; setEditor({ profile }) }} />
         </div>
         <div className="wood-detail" hidden={!editor && !showDetail}>
           {editor ? <>
@@ -58,10 +59,10 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
             {selected && <p className="wood-current">{text.currentMaterialName(selected.name)}</p>}
             <MaterialSettingsForm profile={editor.profile} profiles={profiles} onDismiss={() => setEditor(null)}
               onApply={profile => {
-                onApply(profile)
+                const error = onApply(profile, editor.profile)
+                if (error) return error
                 setExpanded(mobile && !!editor.profile)
                 setEditor(null)
-                setNotice(text.materialSaved(profile.name))
               }} />
           </> : <>
             {selected && <>
@@ -74,13 +75,12 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
                 <div><dt>{text.trimmedAllowance}</dt><dd>{selected.trimmedAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
                 <div><dt>{text.selectionInset}</dt><dd>{selected.insetPercent ?? 3}%</dd></div>
               </dl>
-
             </>}
-            <BladeWidthSettings position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
+            <BladeWidthSettings onSaved={onMachineSaved} position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
           </>}
         </div>
       </div>
-      <p className="wood-status" role="status">{storageUnavailable ? '' : notice}</p>
+      {!editor && syncControls}
       {storageUnavailable && <p className="weight-input-error" role="alert">{text.storageUnavailable}</p>}
     </SettingsDialog>
   )

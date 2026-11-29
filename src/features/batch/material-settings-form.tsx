@@ -9,7 +9,7 @@ import { formatCoordinate, formatCorrectionPercent, formatVolume } from '../../l
 interface MaterialSettingsFormProps {
   profile: MaterialProfile | null
   profiles: readonly MaterialProfile[]
-  onApply: (profile: MaterialProfile) => void
+  onApply: (profile: MaterialProfile) => string | void
   onDismiss: () => void
 }
 
@@ -41,11 +41,12 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
     if ([whole, trimmed, inset].some(v => !v.trim() || !Number.isFinite(Number(v)) || Number(v) < 0) || Number(inset) > 50) {
       setError(text.invalidAllowances); return
     }
-    onApply({
+    const issue = onApply({
       id: profile?.id ?? crypto.randomUUID(), name: name.trim(), diameterCm: Number(diameter), lengthCm: Number(length),
       wholeAllowanceMm: Number(whole), trimmedAllowanceMm: Number(trimmed), insetPercent: Number(inset),
       weightErrorPercent: correction, weightG, referenceDensity,
     })
+    if (issue) setError(issue)
   }
 
   return <form onChange={() => setError('')} onSubmit={event => { event.preventDefault(); apply() }}>

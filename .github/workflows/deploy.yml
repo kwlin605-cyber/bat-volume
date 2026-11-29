@@ -35,6 +35,8 @@ jobs:
       - name: Check calculations
         run: npm test
       - name: Build for the repository URL
+        env:
+          VITE_MATERIALS_PUBLIC_URL: ${{ vars.VITE_MATERIALS_PUBLIC_URL }}
         shell: bash
         run: npm run build -- --base="/${GITHUB_REPOSITORY#*/}/"
       - name: Read Pages settings

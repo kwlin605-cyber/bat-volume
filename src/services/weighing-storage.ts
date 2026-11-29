@@ -1,7 +1,7 @@
 import { emptyRows, type Measurement, type WeighingRow } from '../domain/weighing'
-import type { MaterialProfile } from '../domain/material-profile'
 
-interface Draft { revision: string; rows: WeighingRow[] }
+export interface Submission { id: string; version: string; entries: Measurement[] }
+interface Draft { revision: string; rows: WeighingRow[]; submission?: Submission }
 interface WoodSpec { materialId: string; name: string; diameterCm: number; lengthCm: number }
 interface StoredMeasurement extends Omit<Measurement, 'volumeCm3'> { id: number; time: number; woodId: number; volumeId: number }
 export interface HistoryItem extends Measurement { id: number; time: number; wood: WoodSpec }
@@ -46,54 +46,60 @@ export async function readDraft(key: string): Promise<Draft> {
   })
 }
 
-// All lookups and inserts share the caller's write transaction, including across tabs.
-function useStoredId(store: IDBObjectStore, index: string, key: IDBValidKey, value: object, use: (id: number) => void) {
-  const find = store.index(index).getKey(key)
-  find.onsuccess = () => {
-    if (find.result !== undefined) { use(Number(find.result)); return }
-    const add = store.add(value)
-    add.onsuccess = () => use(Number(add.result))
-  }
-}
-
-// Compare and change the draft in the same transaction as any history writes.
-// A stale tab cannot save twice, and a failed save cannot clear the four rows.
-async function changeDraft(key: string, revision: string, rows: WeighingRow[], save?: { wood: MaterialProfile; entries: Measurement[] }): Promise<string> {
+export async function pendingDraftKeys(): Promise<string[]> {
   const db = await database()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(save ? ['drafts', 'woods', 'volumes', 'records'] : ['drafts'], 'readwrite')
+    const tx = db.transaction('drafts')
+    const cursor = tx.objectStore('drafts').openCursor()
+    const keys: string[] = []
+    cursor.onsuccess = () => {
+      const row = cursor.result
+      if (!row) return
+      if ((row.value as Draft).submission) keys.push(String(row.key))
+      row.continue()
+    }
+    tx.oncomplete = () => resolve(keys)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
+// The intent and original four rows share one durable record. An uncertain API reply
+// is retried with the identical payload, even after reopening or from another tab.
+async function changeDraft(key: string, revision: string, action: (draft: Draft) => Draft): Promise<Draft> {
+  const db = await database()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('drafts', 'readwrite')
     const drafts = tx.objectStore('drafts')
     const get = drafts.get(key)
-    const next = crypto.randomUUID()
-    let conflict = false
+    let next: Draft, conflict = false
     get.onsuccess = () => {
-      if ((get.result?.revision ?? '') !== revision) { conflict = true; tx.abort(); return }
-      if (save) {
-        const { id, name, diameterCm, lengthCm } = save.wood
-        const time = Date.now()
-        const wood = { materialId: id, name, diameterCm, lengthCm }
-        useStoredId(tx.objectStore('woods'), 'spec', [id, name, diameterCm, lengthCm], wood, woodId => {
-          // Resolve each distinct, unrounded volume once before appending the four rows in input order.
-          const ids = new Map<number, number>()
-          const volumes = new Set(save.entries.map(entry => entry.volumeCm3))
-          for (const cm3 of volumes) useStoredId(tx.objectStore('volumes'), 'cm3', cm3, { cm3 }, volumeId => {
-            ids.set(cm3, volumeId)
-            if (ids.size !== volumes.size) return
-            for (const { volumeCm3, ...weights } of save.entries) {
-              tx.objectStore('records').add({ ...weights, time, woodId, volumeId: ids.get(volumeCm3) })
-            }
-          })
-        })
-      }
-      drafts.put({ revision: next, rows }, key)
+      const current: Draft = get.result ?? { revision: '', rows: emptyRows() }
+      if (current.revision !== revision) { conflict = true; tx.abort(); return }
+      try { next = action(current) } catch { conflict = true; tx.abort(); return }
+      drafts.put(next, key)
     }
     tx.oncomplete = () => resolve(next)
     tx.onabort = () => reject(new Error(conflict ? 'draftConflict' : 'localWriteFailed'))
   })
 }
-export const writeDraft = (key: string, revision: string, rows: WeighingRow[]) => changeDraft(key, revision, rows)
-export const saveMeasurements = (key: string, revision: string, wood: MaterialProfile, entries: Measurement[]) =>
-  changeDraft(key, revision, emptyRows(), { wood, entries })
+export async function writeDraft(key: string, revision: string, rows: WeighingRow[]) {
+  const next = await changeDraft(key, revision, current => {
+    if (current.submission) throw Error()
+    return { revision: crypto.randomUUID(), rows }
+  })
+  return next.revision
+}
+export function stageSubmission(key: string, revision: string, rows: WeighingRow[], version: string, entries: Measurement[]) {
+  return changeDraft(key, revision, current => current.submission ? current : {
+    revision: crypto.randomUUID(), rows, submission: { id: crypto.randomUUID(), version, entries },
+  })
+}
+export function confirmSubmission(key: string, revision: string, id: string) {
+  return changeDraft(key, revision, current => {
+    if (current.submission?.id !== id) throw Error()
+    return { revision: crypto.randomUUID(), rows: emptyRows() }
+  })
+}
 
 export async function readHistory(before?: number): Promise<HistoryItem[]> {
   const db = await database()

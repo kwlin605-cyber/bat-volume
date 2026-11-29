@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileUp, FolderArchive, LoaderCircle, Plus, Settings2, ShieldCheck } from 'lucide-react'
 import { Button } from './components/ui/button'
 import BatchResults from './features/batch/batch-results'
@@ -7,10 +7,15 @@ import { FileActions } from './components/file-actions'
 import { useBladeWidth } from './hooks/use-blade-width'
 import { useDesktop } from './hooks/use-desktop'
 import { useMaterialSettings } from './features/batch/use-material-settings'
+import { MaterialSyncReview } from './components/material-sync-review'
+import { SaveToast } from './components/save-toast'
+import { differingFields } from './domain/material-sync'
+import { googleSheet } from './config/google-sheet'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
 import { WeighingPanel } from './features/batch/weighing-panel'
 import { UnitSelector } from './features/batch/unit-selector'
+import { useWeighingSync } from './hooks/use-weighing-sync'
 import { useWeighingPreferences } from './hooks/use-weighing-preferences'
 import { displayFileName } from './lib/file-name'
 import type { AnalysisEntry } from './services/analysis-state'
@@ -45,7 +50,19 @@ export default function App() {
   const desktop = useDesktop()
   const massUnits = useMassPropertyUnits()
 
-  const { material, profiles, selected, selectProfile, applyProfile, storageUnavailable: materialStorageUnavailable } = useMaterialSettings()
+  const [session, setSession] = useState<{ token: string; expires: number } | null>(null)
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const notify = useCallback((message: string) => setToast(old => ({ id: (old?.id ?? 0) + 1, message })), [])
+  const dismissToast = useCallback(() => setToast(null), [])
+  const expire = useCallback(() => setSession(null), [])
+  useEffect(() => {
+    if (!session) return
+    const timer = window.setTimeout(expire, Math.max(0, session.expires - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [session, expire])
+  const delivery = useWeighingSync(session?.token, notify, expire)
+  const woods = useMaterialSettings(session?.token, notify, expire)
+  const { material, profiles, selected, selectProfile, applyProfile, storageUnavailable: materialStorageUnavailable } = woods
   const { mode: weightUnit, selectMode: selectWeightUnit, storageUnavailable: weightUnitStorageUnavailable } = useWeightUnit()
   const { mode: lengthUnit, selectMode: selectLengthUnit, storageUnavailable: lengthUnitStorageUnavailable } = useLengthUnit()
 
@@ -54,7 +71,16 @@ export default function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const sheetButton = <Button type="button" variant="outline" onClick={() => setSheetOpen(true)}>{text.sheetConnection}</Button>
+  const login = () => setSheetOpen(true)
+  const syncControls = <div className="wood-sync-controls">
+    <span role="status">{session && woods.status === 'ready' ? text.sheetConnected(googleSheet.expectedName) : text.syncLabels[woods.status]}</span>
+    {woods.errorText && (session || woods.ownerDevice) && <span className="weight-input-error">{woods.errorText}</span>}
+    <div className="material-actions">
+      {!session && <Button variant="outline" onClick={login}>{text.syncLogin}</Button>}
+      {woods.status !== 'checking' && woods.status !== 'ready' &&
+        <Button variant="outline" onClick={woods.retry}>{woods.status === 'choose' ? text.syncReview : text.syncRetry}</Button>}
+    </div>
+  </div>
   const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
   const weighing = useWeighingPreferences()
@@ -67,13 +93,16 @@ export default function App() {
   const recordEntry = desktop ? entries.find(e => e.id === weighing.value.model) ?? activeEntry : activeEntry
   function recordPanel(entry: AnalysisEntry | null) {
     if (!entry) return null
+    if (!session && !woods.ownerDevice) return <Button variant="outline" onClick={login}>{text.syncLogin}</Button>
     if (!selected) return <Button variant="outline" onClick={() => setSettingsOpen(true)}>{text.selectMaterialFirst}</Button>
     if (entry.state.status !== 'result') return <p role="status">{entry.state.status === 'loading' ? text.loading : text[entry.state.reason]}</p>
     if (entry.state.result.status === 'undetermined' && !entry.state.result.profile && entry.state.result.code !== 'noProfile') {
       return <p role="status">{text.noStageVolume}</p>
     }
+    const base = woods.bases[selected.id]
     return <WeighingPanel key={JSON.stringify([entry.id, selected.id])} wood={selected} entry={entry} width={blade.widthMm}
-      position={weighing.value.position} loadFile={loadFile} />
+      token={session?.token} woodVersion={base && !differingFields(base.profile, selected).length ? base.version : undefined}
+      feedback={delivery.feedback} retry={delivery.retry} expire={expire} login={login} position={weighing.value.position} loadFile={loadFile} />
   }
 
   const acceptFiles = (files: File[]) => {
@@ -158,7 +187,6 @@ export default function App() {
                 {text.uploadFromDevice}
               </Button>
             </div>
-            {sheetButton}
           </section>
         ) : desktop ? (
           <BatchResults
@@ -178,7 +206,6 @@ export default function App() {
                 {entries.map(e => <option key={e.id} value={e.id}>{displayFileName(e.source.name)}{e.origin?.kind === 'preset' ? ' · ' + e.origin.label : ''}</option>)}
               </select></label>
               {recordPanel(recordEntry)}
-              {sheetButton}
             </div>}
             entries={entries}
             requirements={requirements}
@@ -193,7 +220,7 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
-            recordPanel={recording ? <>{recordPanel(activeEntry)}{sheetButton}</> : null}
+            recordPanel={recording ? recordPanel(activeEntry) : null}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -209,6 +236,9 @@ export default function App() {
         ) : null}
       </main>
 
+      {session && delivery.storageError && <p className="session-storage-error" role="alert">
+        {text.localWriteFailed} <button type="button" onClick={delivery.retry}>{text.syncRetry}</button>
+      </p>}
       {storageUnavailable && <p className="session-storage-error" role="alert">{text.sessionStorageUnavailable}</p>}
       {blade.storageUnavailable && <p className="session-storage-error" role="alert">{text.storageUnavailable}</p>}
       {(weighing.unavailable || materialStorageUnavailable || weightUnitStorageUnavailable || lengthUnitStorageUnavailable || massUnits.storageUnavailable) && <p className="session-storage-error" role="alert">{text.storageUnavailable}</p>}
@@ -253,11 +283,12 @@ export default function App() {
         )
       )}
 
-      {sheetOpen && <GoogleSheetDialog onDismiss={() => setSheetOpen(false)} />}
       {settingsOpen && (
         <MaterialDialog
           selected={selected}
           profiles={profiles}
+          syncControls={syncControls}
+          onMachineSaved={() => notify(text.toastSaved)}
           onSelect={selectProfile}
           position={weighing.value.position}
           onPosition={position => weighing.change({ position })}
@@ -278,6 +309,14 @@ export default function App() {
           ) : undefined}
         />
       )}
+
+      {sheetOpen && <GoogleSheetDialog onDismiss={() => setSheetOpen(false)} onConnected={verified => {
+        setSession(verified)
+        setSheetOpen(false)
+      }} />}
+      {session && woods.review && woods.differences.length > 0 && <MaterialSyncReview items={woods.differences}
+        empty={woods.emptyCloud} busy={woods.status === 'checking'} dismiss={woods.dismiss} decide={woods.decide} />}
+      {toast && <SaveToast key={toast.id} message={toast.message} dismiss={dismissToast} />}
 
       <footer className="app-footer">
         <ShieldCheck size={13} aria-hidden="true" />

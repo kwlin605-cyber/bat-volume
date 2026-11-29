@@ -6,8 +6,8 @@ import { NumberField } from './material-number-field'
 
 import { defaultPosition, type StockPosition } from '../../domain/weighing'
 
-export function BladeWidthSettings({ width, onApply, position = defaultPosition, onPosition }: {
-  width: number; onApply: (width: number) => void; position?: StockPosition; onPosition?: (value: StockPosition) => void
+export function BladeWidthSettings({ width, onApply, position = defaultPosition, onPosition, onSaved }: {
+  width: number; onApply: (width: number) => boolean | void; position?: StockPosition; onPosition?: (value: StockPosition) => boolean | void; onSaved?: () => void
 }) {
   const [fixture, setFixture] = useState(String(position.fixtureY))
   const [reference, setReference] = useState(position.reference)
@@ -28,8 +28,10 @@ export function BladeWidthSettings({ width, onApply, position = defaultPosition,
       const value = parseBladeWidth(draft)
       if (value === null) { setError(text.invalidBladeWidth); return }
       if (!fixture.trim() || !Number.isFinite(Number(fixture))) { setError(text.invalidFixture); return }
-      if (value !== width) onApply(value)
-      onPosition?.({ fixtureY: Number(fixture), reference })
+      const bladeSaved = value === width || onApply(value) !== false
+      const positionSaved = onPosition?.({ fixtureY: Number(fixture), reference }) !== false
+      if (!bladeSaved || !positionSaved) { setError(text.storageUnavailable); return }
+      onSaved?.()
       close()
     }}>
       <NumberField label={text.bladeWidth} unit={text.millimetreUnit} value={draft} change={value => { setDraft(value); setError('') }} />

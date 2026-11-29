@@ -1,0 +1,25 @@
+import { googleSheet } from '../config/google-sheet'
+import { differingFields, validCloudWoods, type CloudWood, type WoodChange } from '../domain/material-sync'
+import { runSheet, SheetConnectionError } from './google-sheet'
+
+export async function readCloudWoods(token?: string): Promise<CloudWood[]> {
+  let data: unknown
+  if (token) data = await runSheet(token, 'readMaterials')
+  else {
+    const url = googleSheet.publicMaterialsUrl
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new SheetConnectionError('publicEndpoint')
+    const response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(20000) })
+    if (!response.ok) throw new SheetConnectionError('network')
+    const result = await response.json()
+    if (result?.schema !== 1) throw new SheetConnectionError('script')
+    data = result.materials
+  }
+  if (!validCloudWoods(data)) throw new SheetConnectionError('script')
+  return data
+}
+export async function writeCloudWood(token: string, change: WoodChange): Promise<CloudWood | null> {
+  const result = await runSheet(token, 'writeMaterial', [change.profile, change.expected]) as { saved?: CloudWood; conflict?: boolean } | null
+  if (result?.conflict === true) return null
+  if (!result?.saved || !validCloudWoods([result.saved]) || result.saved.profile.id !== change.profile.id || differingFields(result.saved.profile, change.profile).length) throw new SheetConnectionError('script')
+  return result.saved
+}

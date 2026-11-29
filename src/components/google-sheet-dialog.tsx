@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { googleSheet } from '../config/google-sheet'
 import { SettingsDialog } from '../features/batch/settings-dialog'
 import { text } from '../i18n/zh-TW'
-import { loadGoogleAuthorization, readSheetName, requestSheetAccess, SheetConnectionError } from '../services/google-sheet'
+import { loadGoogleAuthorization, readSheetName, requestSheetSession, SheetConnectionError } from '../services/google-sheet'
 import { Button } from './ui/button'
 
-export function GoogleSheetDialog({ onDismiss }: { onDismiss: () => void }) {
+export function GoogleSheetDialog({ onDismiss, onConnected }: { onDismiss: () => void; onConnected: (session: {token: string; expires: number}) => void }) {
   const oauth = useRef<Awaited<ReturnType<typeof loadGoogleAuthorization>> | null>(null)
   const attempt = useRef<AbortController | null>(null)
   const [reload, setReload] = useState(0)
@@ -32,12 +32,15 @@ export function GoogleSheetDialog({ onDismiss }: { onDismiss: () => void }) {
     setMessage(''); setPhase('authorizing')
     let timer: number | undefined
     try {
-      const token = await requestSheetAccess(oauth.current)
+      const session = await requestSheetSession(oauth.current)
       if (controller.signal.aborted) return
       setPhase('reading')
       timer = window.setTimeout(() => controller.abort('timeout'), 20000)
-      const name = await readSheetName(token, controller.signal)
-      if (!controller.signal.aborted) setMessage(name === googleSheet.expectedName ? text.sheetConnected(name) : text.sheetMismatch(name))
+      const name = await readSheetName(session.token, controller.signal)
+      if (!controller.signal.aborted) {
+        if (name === googleSheet.expectedName) onConnected(session)
+        else setMessage(text.sheetMismatch(name))
+      }
     } catch (error) {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
         setMessage(text.sheetIssues[error instanceof SheetConnectionError ? error.issue : 'network'])

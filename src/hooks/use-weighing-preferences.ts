@@ -14,8 +14,8 @@ export function useWeighingPreferences() {
   })
   function change(patch: Partial<Preferences>) {
     const value = { ...state.value, ...patch }
-    try { localStorage.setItem(key, JSON.stringify(value)); setState({ value, unavailable: false }) }
-    catch { setState({ value, unavailable: true }) }
+    try { localStorage.setItem(key, JSON.stringify(value)); setState({ value, unavailable: false }); return true }
+    catch { setState({ value, unavailable: true }); return false }
   }
   return { ...state, change }
 }

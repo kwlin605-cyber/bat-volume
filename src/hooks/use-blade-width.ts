@@ -15,12 +15,15 @@ export function useBladeWidth() {
   const [storageUnavailable, setStorageUnavailable] = useState(loaded.unavailable)
 
   function applyBladeWidth(next: number) {
-    if (!validBladeWidth(next)) return
+    if (!validBladeWidth(next)) return false
     setWidthMm(next)
     try {
-      setStorageUnavailable(!saveBladeWidth(window.localStorage, next))
+      const saved = saveBladeWidth(window.localStorage, next)
+      setStorageUnavailable(!saved)
+      return saved
     } catch {
       setStorageUnavailable(true)
+      return false
     }
   }
 
