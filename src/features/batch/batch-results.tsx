@@ -28,7 +28,7 @@ export default function BatchResults({
   onLengthUnitChange: selectLengthUnit,
   onMaterialOpen,
   settingsLabel,
-  calibrationFor,
+  modeSwitch, recordWorkspace, onRecordSelect,
   entries,
   requirements,
   display,
@@ -49,7 +49,9 @@ export default function BatchResults({
   onWeightUnitChange: (value: WeightDisplayMode) => void
   onLengthUnitChange: (value: LengthDisplayMode) => void
   settingsLabel?: string
-  calibrationFor?: (entry: AnalysisEntry) => ReactNode
+  modeSwitch?: ReactNode
+  recordWorkspace?: ReactNode
+  onRecordSelect?: (id: string) => void
   onMaterialOpen: () => void
   entries: AnalysisEntry[]
   requirements: Record<string, WeightRange>
@@ -88,15 +90,17 @@ export default function BatchResults({
         settingsLabel={settingsLabel} onMaterialOpen={() => { selection.cancel(); onMaterialOpen() }} onExport={format => { selection.cancel(); setReport({ format, view }) }} />
     </div>
 
+    {modeSwitch}
+    {recordWorkspace}
     {groupingStorageUnavailable && <p className="report-error" role="alert">{text.storageUnavailable}</p>}
     <div className={`batch-table-area ${removing ? 'is-removing' : ''}`} ref={areaRef}><div className="batch-table-wrap" style={{ width: layout.width + 2 + (removing ? 48 : 0) }}>
       <table className={`batch-table ${selection.dragging ? 'is-selecting' : ''}`} style={{ width: layout.width + (removing ? 48 : 0) }}>
         <colgroup><col style={{ width: layout.filenameWidth }} />{layout.columns.map(({ column, width }) => <col key={column.id} style={{ width }} />)}{removing && <col style={{ width: 48 }} />}</colgroup>
         <thead><tr><th scope="col">{text.fileName}</th>{view.columns.map(column => <th scope="col" className={`numeric ${column.prominent ? 'metric-primary' : ''}`} key={column.id}>{column.label}<small>{column.unit}</small></th>)}{removing && <th className="remove-cell" scope="col"><span className="sr-only">{text.removeFiles}</span></th>}</tr></thead>
         <tbody>{view.rows.map(row => <tr key={row.id} data-row-id={row.id} className={selection.ids.includes(row.id) ? 'row-selected' : ''} tabIndex={row.pending || removing ? -1 : 0} aria-label={`${text.selectBat} ${displayFileLabel(row.name, row.sourceLabel)}`} aria-describedby="row-selection-help"
-          onPointerDown={event => selection.pointerDown(event, row.id)}
-          onClick={event => { if (!row.pending && !(event.target instanceof Element && event.target.closest('button:not(.requirement-trigger, .filename-button), input'))) selection.select(row.id, event, event.currentTarget) }}
-          onKeyDown={event => { if (event.target === event.currentTarget && !row.pending && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); selection.select(row.id, event, event.currentTarget) } }}>
+          onPointerDown={event => { if (!recordWorkspace) selection.pointerDown(event, row.id) }}
+          onClick={event => { if (recordWorkspace && !removing && !row.pending) { onRecordSelect?.(row.id); return } if (!row.pending && !(event.target instanceof Element && event.target.closest('button:not(.requirement-trigger, .filename-button), input'))) selection.select(row.id, event, event.currentTarget) }}
+          onKeyDown={event => { if (event.target === event.currentTarget && !row.pending && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (recordWorkspace) onRecordSelect?.(row.id); else selection.select(row.id, event, event.currentTarget) } }}>
           <td><div className="filename-line"><button type="button" className="filename-button" disabled={row.pending} aria-label={`${text.previewFile} ${displayFileLabel(row.name, row.sourceLabel)}`} onClick={event => { if (event.ctrlKey || event.shiftKey) return; event.stopPropagation(); selection.cancel(); setSelected(row.id) }}>{displayFileName(row.name)}</button>
             {row.sourceLabel && <span className="source-tag">{row.sourceLabel}</span>}</div>
             {row.pending && <span className="row-loading"><LoaderCircle size={12} className="spin" aria-hidden="true" />{text.loading}</span>}
@@ -115,10 +119,10 @@ export default function BatchResults({
     </div>
       <p id="row-selection-help" className="sr-only">{text.selectionKeyboardHint}</p>
     </div>
-    {selection.editing && <RequirementPopover key={selection.editing.ids.join('|')} selection={selection.editing} hidden={selection.dragging}
+    {!recordWorkspace && selection.editing && <RequirementPopover key={selection.editing.ids.join('|')} selection={selection.editing} hidden={selection.dragging}
       value={selection.editing.ids.length === 1 ? requirements[selection.editing.ids[0]] ?? null : null}
       onCommit={commitRequirement} onCancel={selection.cancel} />}
-    {selectedEntry && <ResultDialog calibration={calibrationFor?.(selectedEntry)} material={material} requirement={requirements[selectedEntry.id] ?? null} massUnits={massUnits} key={selectedEntry.id} entry={selectedEntry} onDismiss={() => setSelected(null)} />}
+    {selectedEntry && <ResultDialog material={material} requirement={requirements[selectedEntry.id] ?? null} massUnits={massUnits} key={selectedEntry.id} entry={selectedEntry} onDismiss={() => setSelected(null)} />}
     {report && <Suspense fallback={<p role="status">{text.preparingReport}</p>}><ReportPreviewDialog view={report.view} format={report.format} onDismiss={() => setReport(null)} /></Suspense>}
   </section>
 }

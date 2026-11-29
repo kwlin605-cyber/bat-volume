@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Plus, Settings2, X } from 'lucide-react'
 import type { AnalysisEntry } from '../services/analysis-state'
 import type { MaterialSettings, WeightRange } from '../domain/weight'
@@ -19,6 +19,7 @@ import type { MassPropertyUnits } from '../domain/mass-property-units'
 import { defaultMassPropertyUnits } from '../config/mass-properties'
 
 interface Props {
+  recordPanel?: ReactNode
   massUnits?: MassPropertyUnits
   entry: AnalysisEntry
   material: MaterialSettings
@@ -34,7 +35,7 @@ interface Props {
 }
 
 export function MobileResultView({
-  entry,
+  entry, recordPanel,
   material,
   weightUnit,
   lengthUnit,
@@ -49,6 +50,7 @@ export function MobileResultView({
   const [specifying, setSpecifying] = useState(false)
   const [weightInputMin, setWeightInputMin] = useState('')
   const [weightInputMax, setWeightInputMax] = useState('')
+  const [cup, setCup] = useState('0')
   const [inputError, setInputError] = useState<string | null>(null)
   const minInputRef = useRef<HTMLInputElement>(null)
   const maxInputRef = useRef<HTMLInputElement>(null)
@@ -94,13 +96,14 @@ export function MobileResultView({
       return
     }
 
-    const parsed = parseRequirement(minRaw, maxRaw, 'g', requirement)
+    const parsed = parseRequirement(minRaw, maxRaw, 'g', requirement, cup)
     if (parsed.error || !parsed.range) {
-      setInputError(parsed.error === 'range' ? text.invalidWeightRange : text.invalidPositiveNumber)
+      setInputError(parsed.error === 'cup' ? text.invalidCupAllowance : parsed.error === 'range' ? text.invalidWeightRange : text.invalidPositiveNumber)
       return
     }
 
     onRequirementChange?.(parsed.range)
+    setCup('0')
     setSpecifying(false)
     setWeightInputMin('')
     setWeightInputMax('')
@@ -212,6 +215,7 @@ export function MobileResultView({
 
       {/* Main Content */}
       <main className="mobile-view-content">
+        {recordPanel}
         {state.status === 'loading' ? (
           <div className="mobile-card mobile-loading-card">
             <LoaderCircle className="spin text-[color:var(--ui-controlMuted)]" size={26} aria-hidden="true" />
@@ -220,7 +224,7 @@ export function MobileResultView({
         ) : calculated && result && dimensions ? (
           <>
             {/* Hero Card: Prominent Weights */}
-            <section className="mobile-card mobile-weight-hero">
+            {!recordPanel && <section className="mobile-card mobile-weight-hero">
               <div className="mobile-card-tag-row">
                 <span className="mobile-card-tag">
                   {requirement ? text.specifiedTargetWeight : text.batWeight}
@@ -331,6 +335,7 @@ export function MobileResultView({
                           <X size={15} aria-hidden="true" />
                         </button>
                       </div>
+                      <label className="cup-input">{text.cupAllowance}<input type="number" min="0" step="any" value={cup} onChange={e => setCup(e.target.value)} onKeyDown={handleMaxKeyDown} /></label>
                       {inputError && <p className="text-xs text-[color:var(--ui-errorText)] mt-1">{inputError}</p>}
                     </div>
                   ) : (
@@ -338,6 +343,7 @@ export function MobileResultView({
                       type="button"
                       className="mobile-specify-trigger"
                       onClick={() => {
+                        setCup('0')
                         setSpecifying(true)
                         setInputError(null)
                       }}
@@ -348,7 +354,7 @@ export function MobileResultView({
                   )}
                 </div>
               )}
-            </section>
+            </section>}
 
             {/* Geometry Dimensions Card */}
             <section className="mobile-card mobile-dimensions-card">

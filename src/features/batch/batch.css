@@ -205,10 +205,36 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .mobile-settings-dialog .settings-panels { padding: 3px; }
 .material-optional { margin: 0 0 18px; }
 .material-optional summary { cursor: pointer; font-size: 13px; margin-bottom: 12px; }
-.material-calibration { margin: 12px 0; font-size: 14px; }
-.material-calibration form { max-width: 26rem; margin-top: 12px; }
-.material-calibration strong { display: block; margin-bottom: 12px; overflow-wrap: anywhere; }
 @media (max-width:1023px) {
   .material-optional summary { min-height: 44px; }
   .material-optional summary { align-content: center; }
+}
+
+.record-workspace, .weigh-panel { min-width: 0; }
+.record-workspace { margin: 16px 0; max-width: 56rem; }
+.weigh-panel { padding: 16px; border: 1px solid var(--ui-materialDivider); border-radius: 12px; background: var(--color-white); }
+.weigh-panel h3 { font-size: 16px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.weigh-volumes { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; font-size: 13px; }
+.weigh-volumes div { display: flex; gap: 6px; }
+.weigh-volumes dt { color: var(--ui-unitText); }
+.weigh-panel > fieldset { border: 0; padding: 0; min-width: 0; margin: 0; }
+.weigh-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; margin: 0 0 12px; }
+.weigh-row strong { font-size: 13px; align-self: center; }
+.weigh-row label, .cup-input, .record-workspace > label { display: grid; gap: 4px; font-size: 13px; color: var(--ui-editorText); }
+.weigh-row input, .weigh-row select, .cup-input input, .record-workspace select, .material-field select {
+  min-width: 0; width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--ui-materialDivider); color: var(--ui-editorText); background: var(--color-white);
+}
+.record-workspace > label { margin: 0 0 10px; }
+.cup-input { margin-top: 6px; }
+.weigh-panel details { border-top: 1px solid var(--ui-materialDivider); margin-top: 12px; padding-top: 12px; }
+.weigh-panel summary { cursor: pointer; }
+.weigh-panel p { font-size: 14px; margin: 8px 0; }
+.weigh-panel p:empty { display: none; }
+.weigh-history { padding: 0; list-style: none; }
+.weigh-history li { display: grid; gap: 3px; padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 1023px) {
+  .weigh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 6px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--ui-materialDivider); }
+  .weigh-row label:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .weigh-row input, .weigh-row select { min-height: 44px; }
+  .mobile-specify-box .cup-input { color: var(--ui-mobileHeaderText); }
 }

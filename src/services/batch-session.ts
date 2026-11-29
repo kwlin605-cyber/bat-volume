@@ -69,7 +69,7 @@ export function restoreBatchSession(files: unknown, requirements: unknown, displ
   const values: Record<string, WeightRange> = {}
   if (saved?.sessionId === stored.id && saved.values && typeof saved.values === 'object') {
     for (const [id, range] of Object.entries(saved.values)) {
-      if (ids.has(id) && range && validWeightRange(range)) values[id] = { min: range.min, max: range.max }
+      if (ids.has(id) && range && validWeightRange(range)) values[id] = { min: range.min, max: range.max, ...(range.cupAllowanceG ? { cupAllowanceG: range.cupAllowanceG } : {}) }
     }
   }
   const presentation = display as Partial<StoredDisplay> | null

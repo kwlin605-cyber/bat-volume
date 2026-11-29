@@ -1,5 +1,5 @@
-export interface MaterialSettings { diameterCm?: number; lengthCm?: number; referenceDensity: number | null; volumeCm3: number | null; weightG: number | null; weightErrorPercent: number | null }
-export interface WeightRange { min: number; max: number }
+export interface MaterialSettings { insetPercent?: number; diameterCm?: number; lengthCm?: number; referenceDensity: number | null; volumeCm3: number | null; weightG: number | null; weightErrorPercent: number | null }
+export interface WeightRange { min: number; max: number; cupAllowanceG?: number }
 export type MaterialWeight =
   | { kind: 'reference'; weightG: number }
   | { kind: 'recommended'; range: WeightRange }
@@ -7,7 +7,7 @@ export type MaterialWeight =
 
 export const positiveFinite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
 export const validWeightError = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > -100
-export const validWeightRange = (value: WeightRange) => positiveFinite(value.min) && positiveFinite(value.max) && value.max >= value.min
+export const validWeightRange = (value: WeightRange) => positiveFinite(value.min) && positiveFinite(value.max) && value.max >= value.min && (value.cupAllowanceG === undefined || (Number.isFinite(value.cupAllowanceG) && value.cupAllowanceG >= 0))
 export function weightCorrectionFactor(error: number | null): number | null {
   return error === null ? 1 : validWeightError(error) ? 1 + error / 100 : null
 }
@@ -58,6 +58,9 @@ export function calculateMaterialWeight(material: MaterialSettings, batVolumeCm3
   if (factor === null) return { kind: 'unavailable', reason: 'invalidWeight' }
   // The measured error changes the raw weight needed to meet an unchanged target.
   const ratio = (material.volumeCm3 / batVolumeCm3) / factor
-  const range = { min: required.min * ratio, max: required.max * ratio }
+  const low = required.min * ratio
+  const high = (required.max + (required.cupAllowanceG ?? 0)) * ratio
+  const inset = (high - low) * ((material.insetPercent ?? 0) / 100)
+  const range = { min: low + inset, max: high - inset }
   return validWeightRange(range) ? { kind: 'recommended', range } : { kind: 'unavailable', reason: 'invalidWeight' }
 }

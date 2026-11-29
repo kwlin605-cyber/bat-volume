@@ -6,6 +6,9 @@ export interface MaterialProfile {
   name: string
   diameterCm: number
   lengthCm: number
+  wholeAllowanceMm?: number
+  trimmedAllowanceMm?: number
+  insetPercent?: number
   weightErrorPercent: number
   referenceDensity: number | null
   weightG: number | null
@@ -24,6 +27,8 @@ export function cylinderVolumeCm3(diameterCm: number, lengthCm: number): number 
 export function validMaterialProfile(profile: MaterialProfile): boolean {
   return typeof profile?.id === 'string' && !!profile.id && typeof profile.name === 'string' && !!profile.name.trim()
     && cylinderVolumeCm3(profile.diameterCm, profile.lengthCm) !== null
+    && [profile.wholeAllowanceMm, profile.trimmedAllowanceMm].every(n => n === undefined || (Number.isFinite(n) && n >= 0))
+    && (profile.insetPercent === undefined || (Number.isFinite(profile.insetPercent) && profile.insetPercent >= 0 && profile.insetPercent <= 50))
     && validWeightError(profile.weightErrorPercent)
     && (profile.weightG === null || positiveFinite(profile.weightG))
     && (profile.referenceDensity === null || positiveFinite(profile.referenceDensity))
@@ -33,6 +38,7 @@ export function materialForCalculation(profile: MaterialProfile | null): Materia
   if (!profile) return initialMaterialSettings
   return {
     diameterCm: profile.diameterCm, lengthCm: profile.lengthCm,
+    insetPercent: profile.insetPercent ?? 3,
     volumeCm3: cylinderVolumeCm3(profile.diameterCm, profile.lengthCm),
     weightErrorPercent: profile.weightErrorPercent, referenceDensity: profile.referenceDensity, weightG: profile.weightG,
   }

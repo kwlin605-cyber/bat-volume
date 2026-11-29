@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { StockPosition } from '../../domain/weighing'
 import type { MaterialProfile } from '../../domain/material-profile'
 import { text } from '../../i18n/zh-TW'
 import { formatCorrectionPercent } from '../../lib/format'
@@ -16,12 +17,13 @@ interface Props {
   bladeWidthMm: number
   onBladeWidthChange: (width: number) => void
   unitPreferences?: ReactNode
-  calibration?: ReactNode
+  position?: StockPosition
+  onPosition?: (value: StockPosition) => void
   storageUnavailable?: boolean
 }
 
 export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismiss, bladeWidthMm,
-  onBladeWidthChange, unitPreferences, calibration, storageUnavailable }: Props) {
+  onBladeWidthChange, unitPreferences, position, onPosition, storageUnavailable }: Props) {
   const mobile = Boolean(unitPreferences)
   const [expanded, setExpanded] = useState(false)
   const [editor, setEditor] = useState<{ profile: MaterialProfile | null } | null>(null)
@@ -68,10 +70,13 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
                 <div><dt>{text.stockDiameter}</dt><dd>{selected.diameterCm} {text.centimetreUnit}</dd></div>
                 <div><dt>{text.stockLength}</dt><dd>{selected.lengthCm} {text.centimetreUnit}</dd></div>
                 <div><dt>{text.measuredWeightError}</dt><dd>{formatCorrectionPercent(selected.weightErrorPercent)}{text.percentUnit}</dd></div>
+                <div><dt>{text.wholeAllowance}</dt><dd>{selected.wholeAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
+                <div><dt>{text.trimmedAllowance}</dt><dd>{selected.trimmedAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
+                <div><dt>{text.selectionInset}</dt><dd>{selected.insetPercent ?? 3}%</dd></div>
               </dl>
-              {calibration}
+
             </>}
-            <BladeWidthSettings width={bladeWidthMm} onApply={onBladeWidthChange} />
+            <BladeWidthSettings position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
           </>}
         </div>
       </div>

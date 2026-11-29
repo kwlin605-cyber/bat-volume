@@ -22,8 +22,8 @@ export function readMaterialLibrary(storage: SettingsStorage) {
 export function saveMaterialLibrary(storage: SettingsStorage, library: MaterialLibrary) {
   if (!validLibrary(library)) return false
   try {
-    const profiles = library.profiles.map(({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG }) =>
-      ({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG }))
+    const profiles = library.profiles.map(({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }) =>
+      ({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }))
     storage.setItem(materialStorage.key, JSON.stringify({ version: materialStorage.version, library: { profiles, selectedId: library.selectedId } }))
     return true
   } catch { return false }

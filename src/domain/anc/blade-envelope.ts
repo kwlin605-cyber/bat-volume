@@ -65,7 +65,7 @@ function lowerEnvelope(spans: BladeSpan[], low = 0, high = spans.length): Envelo
 }
 
 /** Exact piecewise-linear boundary for a flat blade centered on each programmed Y. */
-export function extractBladeEnvelope(program: Program, calibration: GeometryCalibration, widthMm: number): Profile {
+export function extractBladeEnvelope(program: Program, calibration: GeometryCalibration, widthMm: number, stock?: { low: number; high: number; radius: number }): Profile {
   const half = widthMm / 2
   const spans: BladeSpan[] = []
   const plunges = new Map<number, ProfilePoint>()
@@ -96,9 +96,19 @@ export function extractBladeEnvelope(program: Program, calibration: GeometryCali
     }
   }
 
+  if (stock) {
+    const overlaps = spans.some(span => span.high > stock.low && span.low < stock.high)
+    if (!overlaps) throw new AnalysisError('noProfile')
+    spans.push({ ...stock, lowRadius: stock.radius, highRadius: stock.radius, line: 0 })
+  }
   const envelope = lowerEnvelope(spans)
   const points: ProfilePoint[] = []
   for (const piece of envelope) {
+    if (stock) {
+      piece.low = Math.max(piece.low, stock.low)
+      piece.high = Math.min(piece.high, stock.high)
+      if (piece.high <= piece.low) continue
+    }
     const previous = points.at(-1)
     // No stock surface is known in a gap; do not bridge it with invented wood.
     if (previous && previous.y < piece.low) throw new AnalysisError('noProfile')
@@ -109,6 +119,7 @@ export function extractBladeEnvelope(program: Program, calibration: GeometryCali
   if (points.length < 2) throw new AnalysisError('noProfile')
   // A zero-width plunge removes no volume, but its exact boundary still exists.
   for (const plunge of [...plunges.values()].sort((a, b) => a.y - b.y)) {
+    if (stock && (plunge.y < stock.low || plunge.y > stock.high)) continue
     const surface = profilePointAt(points, plunge.y)
     if (plunge.radius >= surface.radius) continue
     const index = points.findIndex(point => point.y >= plunge.y)

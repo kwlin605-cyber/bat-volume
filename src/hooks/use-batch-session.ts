@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { defaultBladeWidthMm } from '../domain/blade-width'
 import { useAnalysis } from './use-analysis'
 import { appendSessionFiles, appendSessionPreset, removeSessionFile, updateSessionRequirements, type BatchSession } from '../services/batch-session'
@@ -121,5 +121,9 @@ export function useBatchSession(bladeWidthMm = defaultBladeWidthMm) {
   // Keep sort outside the persisted session so additions/removals retain it, but reopening resets it.
   function updateSort(value: BatchSort) { setSort({ ...value }) }
 
-  return { entries: analysis.entries, requirements, display, sort, restoring, storageUnavailable, addFiles, addPreset, removeFile, clearFiles, setFileRequirements, updateDisplay, updateSort }
+  const loadFile = useCallback(async (id: string) => {
+    const item = current.current?.files.find(file => file.id === id)
+    return item ? sessionSources([item])[0].load() : null
+  }, [])
+  return { loadFile, entries: analysis.entries, requirements, display, sort, restoring, storageUnavailable, addFiles, addPreset, removeFile, clearFiles, setFileRequirements, updateDisplay, updateSort }
 }

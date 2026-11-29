@@ -10,6 +10,7 @@ export function WeightEditor({ value, unit = 'g', onCommit, onCancel }: { value:
   const [step, setStep] = useState<'min' | 'max'>('min')
   const [minimum, setMinimum] = useState(value ? editableWeight(value.min, unit) : '')
   const [maximum, setMaximum] = useState(value ? editableWeight(value.max, unit) : '')
+  const [cup, setCup] = useState(String(value?.cupAllowanceG ?? 0))
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const errorId = useId()
@@ -22,8 +23,8 @@ export function WeightEditor({ value, unit = 'g', onCommit, onCancel }: { value:
       setStep('max')
       return
     }
-    const parsed = parseRequirement(minimum, maximum, unit, value)
-    if (parsed.error) { setError(parsed.error === 'range' ? text.invalidWeightRange : text.invalidPositiveNumber); return }
+    const parsed = parseRequirement(minimum, maximum, unit, value, cup)
+    if (parsed.error) { setError(parsed.error === 'cup' ? text.invalidCupAllowance : parsed.error === 'range' ? text.invalidWeightRange : text.invalidPositiveNumber); return }
     onCommit(parsed.range)
   }
   return <div className="weight-editor">
@@ -36,6 +37,7 @@ export function WeightEditor({ value, unit = 'g', onCommit, onCancel }: { value:
       {value && <button type="button" className="clear-weight" aria-label={text.clearRequirement} onClick={() => onCommit(null)}><X size={12} /></button>}
       <small className="weight-input-unit">{weightUnitLabel(unit)}</small>
     </div>
+    <label className="cup-input">{text.cupAllowance}<input type="number" min="0" step="any" value={cup} onChange={e => setCup(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advance() }} /></label>
     {error && <span id={errorId} className="weight-input-error" role="alert">{error}</span>}
   </div>
 }

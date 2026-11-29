@@ -28,7 +28,7 @@ describe('settings dialog focus', () => {
   it.each([[2.345678, '2.35'], [-99.9999, '-99.9999']])('opens a readable, valid error field for %s percent', (percent, expected) => {
     const profile = { id: 'wood', name: '木料', lengthCm: 90, diameterCm: 7, referenceDensity: null, weightG: null, weightErrorPercent: percent }
     const markup = renderToStaticMarkup(createElement(MaterialSettingsForm, { profile, profiles: [profile], onApply() {}, onDismiss() {} }))
-    const field = markup.match(/<input[^>]*aria-label="實測重量誤差"[^>]*>/)?.[0]
+    const field = markup.match(/<input[^>]*aria-label="估算重量誤差"[^>]*>/)?.[0]
     expect(field).toContain(`value="${expected}"`)
   })
 

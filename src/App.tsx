@@ -9,7 +9,10 @@ import { useDesktop } from './hooks/use-desktop'
 import { useMaterialSettings } from './features/batch/use-material-settings'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
-import { MaterialCalibration } from './features/batch/material-calibration'
+import { WeighingPanel } from './features/batch/weighing-panel'
+import { UnitSelector } from './features/batch/unit-selector'
+import { useWeighingPreferences } from './hooks/use-weighing-preferences'
+import { displayFileName } from './lib/file-name'
 import type { AnalysisEntry } from './services/analysis-state'
 import { MaterialDialog } from './features/batch/material-dialog'
 import { DisplayUnitSettings } from './features/batch/display-unit-settings'
@@ -23,7 +26,7 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null)
   const blade = useBladeWidth()
   const {
-    entries,
+    entries, loadFile,
     requirements,
     display,
     sort,
@@ -51,15 +54,24 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
-  function calibrationFor(entry: AnalysisEntry) {
-    const result = entry.state.status === 'result' ? entry.state.result : null
-    return selected && result?.status === 'calculated'
-      ? <MaterialCalibration key={entry.id + selected.id} profile={selected} volumeCm3={result.volumeCm3} dimensions={result.dimensions} onApply={applyProfile} />
-      : null
-  }
-
+  const weighing = useWeighingPreferences()
+  const recording = weighing.value.mode === 'record'
+  const modeSwitch = <UnitSelector label={text.weightMode} modes={['estimate', 'record'] as const}
+    value={weighing.value.mode} modeLabel={mode => mode === 'record' ? text.weighing : text.estimateMode}
+    onChange={mode => weighing.change({ mode })} />
   const hasFile = entries.length > 0
-  const activeEntry = entries.length > 0 ? entries[entries.length - 1] : null
+  const activeEntry = entries.at(-1) ?? null
+  const recordEntry = desktop ? entries.find(e => e.id === weighing.value.model) ?? activeEntry : activeEntry
+  function recordPanel(entry: AnalysisEntry | null) {
+    if (!entry) return null
+    if (!selected) return <Button variant="outline" onClick={() => setSettingsOpen(true)}>{text.selectMaterialFirst}</Button>
+    if (entry.state.status !== 'result') return <p role="status">{entry.state.status === 'loading' ? text.loading : text[entry.state.reason]}</p>
+    if (entry.state.result.status === 'undetermined' && !entry.state.result.profile && entry.state.result.code !== 'noProfile') {
+      return <p role="status">{text.noStageVolume}</p>
+    }
+    return <WeighingPanel key={JSON.stringify([entry.id, selected.id])} wood={selected} entry={entry} width={blade.widthMm}
+      position={weighing.value.position} loadFile={loadFile} />
+  }
 
   const acceptFiles = (files: File[]) => {
     if (!files.length) return
@@ -155,7 +167,14 @@ export default function App() {
             onLengthUnitChange={selectLengthUnit}
             onMaterialOpen={() => setSettingsOpen(true)}
             settingsLabel={settingsLabel}
-            calibrationFor={calibrationFor}
+            modeSwitch={modeSwitch}
+            onRecordSelect={model => weighing.change({ model })}
+            recordWorkspace={recording && <div className="record-workspace">
+              <label>{text.chooseRecordModel}<select value={recordEntry?.id ?? ''} onChange={e => weighing.change({ model: e.target.value })}>
+                {entries.map(e => <option key={e.id} value={e.id}>{displayFileName(e.source.name)}{e.origin?.kind === 'preset' ? ' · ' + e.origin.label : ''}</option>)}
+              </select></label>
+              {recordPanel(recordEntry)}
+            </div>}
             entries={entries}
             requirements={requirements}
             display={display}
@@ -169,6 +188,7 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
+            recordPanel={recording ? recordPanel(activeEntry) : null}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -186,7 +206,7 @@ export default function App() {
 
       {storageUnavailable && <p className="session-storage-error" role="alert">{text.sessionStorageUnavailable}</p>}
       {blade.storageUnavailable && <p className="session-storage-error" role="alert">{text.storageUnavailable}</p>}
-      {(materialStorageUnavailable || weightUnitStorageUnavailable || lengthUnitStorageUnavailable || massUnits.storageUnavailable) && <p className="session-storage-error" role="alert">{text.storageUnavailable}</p>}
+      {(weighing.unavailable || materialStorageUnavailable || weightUnitStorageUnavailable || lengthUnitStorageUnavailable || massUnits.storageUnavailable) && <p className="session-storage-error" role="alert">{text.storageUnavailable}</p>}
 
       {/* Floating Action Buttons: Desktop gets batch FileActions */}
       {hasFile && desktop && (
@@ -233,21 +253,22 @@ export default function App() {
           selected={selected}
           profiles={profiles}
           onSelect={selectProfile}
-          calibration={!desktop && activeEntry ? calibrationFor(activeEntry) : null}
+          position={weighing.value.position}
+          onPosition={position => weighing.change({ position })}
           storageUnavailable={materialStorageUnavailable || blade.storageUnavailable}
           bladeWidthMm={blade.widthMm}
           onBladeWidthChange={blade.applyBladeWidth}
           onApply={applyProfile}
           onDismiss={() => setSettingsOpen(false)}
           unitPreferences={!desktop ? (
-            <DisplayUnitSettings
+            <>{modeSwitch}<DisplayUnitSettings
               weightUnit={weightUnit}
               lengthUnit={lengthUnit}
               onWeightUnitChange={selectWeightUnit}
               onLengthUnitChange={selectLengthUnit}
               massUnits={massUnits.units}
               onMassUnitsChange={massUnits.applyUnits}
-            />
+            /></>
           ) : undefined}
         />
       )}
