@@ -6,10 +6,10 @@ import { useBatchSession } from './hooks/use-batch-session'
 import { FileActions } from './components/file-actions'
 import { useBladeWidth } from './hooks/use-blade-width'
 import { useDesktop } from './hooks/use-desktop'
+import { materialDensity } from './domain/weight'
 import { useMaterialSettings } from './features/batch/use-material-settings'
 import { MaterialSyncReview } from './components/material-sync-review'
 import { SaveToast } from './components/save-toast'
-import { differingFields } from './domain/material-sync'
 import { googleSheet } from './config/google-sheet'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
@@ -101,7 +101,7 @@ export default function App() {
     }
     const base = woods.bases[selected.id]
     return <WeighingPanel key={JSON.stringify([entry.id, selected.id])} wood={selected} entry={entry} width={blade.widthMm}
-      token={session?.token} woodVersion={base && !differingFields(base.profile, selected).length ? base.version : undefined}
+      token={session?.token} materialId={base?.profile.id}
       feedback={delivery.feedback} retry={delivery.retry} expire={expire} login={login} position={weighing.value.position} loadFile={loadFile} />
   }
 
@@ -295,6 +295,9 @@ export default function App() {
           storageUnavailable={materialStorageUnavailable || blade.storageUnavailable}
           bladeWidthMm={blade.widthMm}
           onBladeWidthChange={blade.applyBladeWidth}
+          trialDensity={material.weightG === null ? null : materialDensity(material)}
+          trialInput={woods.trialInput}
+          onTrialInput={woods.setTrialInput}
           onApply={applyProfile}
           onDismiss={() => setSettingsOpen(false)}
           unitPreferences={!desktop ? (

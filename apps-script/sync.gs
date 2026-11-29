@@ -1,8 +1,8 @@
 /* Keep the API executable owner-only. The anonymous web app exposes just doGet. */
-const woodTab_ = ['木料設定', ['版本', '更新順序', '木料資料']]
-const volumeTab_ = ['體積', ['體積編號', '體積 cm³（原始精度）']]
-const recordTab_ = ['秤重紀錄', ['紀錄編號', '時間 ms', '木料版本', '階段', '原料 g', '加工後 g', '體積編號']]
-const woodFields_ = ['id', 'name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'wholeAllowanceMm', 'trimmedAllowanceMm', 'insetPercent', 'referenceDensity', 'weightG']
+const woodTab_ = ['木料設定', ['名稱', '直徑（cm）', '長度（cm）', '參考密度（g/cm³）', '估算誤差（%）', '挑料內縮（%）', '下機整支預留（mm）', '粗磨切端後預留（mm）', '木料編號']]
+const specTab_ = ['秤重用木料', ['木料編號', '當時直徑（cm）', '當時長度（cm）', '規格編號']]
+const volumeTab_ = ['體積', ['加工後體積（cm³）', '體積編號']]
+const recordTab_ = ['秤重紀錄', ['秤重時間', '原料實重（g）', '下機整支實重（g）', '粗磨切端後實重（g）', '木料規格編號', '下機整支體積編號', '粗磨切端後體積編號', '紀錄編號']]
 
 function book_() {
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')
@@ -31,96 +31,141 @@ function locked_(work) {
   try { return work() } finally { try { SpreadsheetApp.flush() } finally { lock.releaseLock() } }
 }
 function positive_(n) { return Number.isFinite(n) && n > 0 }
-function profile_(input) {
-  const p = {}
-  woodFields_.forEach(key => { p[key] = input[key] })
-  if (typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name.trim() ||
-    !positive_(p.diameterCm) || !positive_(p.lengthCm) || !Number.isFinite(p.weightErrorPercent) || p.weightErrorPercent <= -100 ||
-    ![p.weightG, p.referenceDensity].every(n => n === null || positive_(n))) throw Error('無效木料')
-  if (p.wholeAllowanceMm == null) p.wholeAllowanceMm = 0
-  if (p.trimmedAllowanceMm == null) p.trimmedAllowanceMm = 0
-  if (p.insetPercent == null) p.insetPercent = 3
-  if (![p.wholeAllowanceMm,p.trimmedAllowanceMm,p.insetPercent].every(n => Number.isFinite(n) && n >= 0) || p.insetPercent > 50) throw Error('無效預留')
-  return p
+
+// Sheets rounds numeric cells to 15 significant digits. Keep longer values as
+// plain decimal text so comparing volumes after a retry uses the original value.
+function writeRows_(sheet, row, data) {
+  if (!data.length) return
+  const capacity = sheet.getMaxRows()
+  const needed = row + data.length - 1
+  if (needed > capacity) sheet.insertRowsAfter(capacity, needed - capacity)
+  const range = sheet.getRange(row, 1, data.length, data[0].length)
+  const cells = data.map(values => values.map(v =>
+    typeof v === 'number' && Number(v.toPrecision(15)) !== v ? String(v) : v))
+  range.setNumberFormats(cells.map(values => values.map(v =>
+    v instanceof Date ? 'yyyy-mm-dd hh:mm:ss' : typeof v === 'string' ? '@' : 'General')))
+  range.setValues(cells.map(values => values.map(v =>
+    typeof v === 'string' && /^[=']/.test(v) ? "'" + v : v)))
 }
-function versions_(sheet) {
-  return rows_(sheet, 3).map(([version, sequence, json], index) => {
-    if (!version || !positive_(sequence)) throw Error('無效木料版本')
-    return {version, sequence, profile:profile_(JSON.parse(json)), row:index+2}
+function settings_(input) {
+  const { name, diameterCm, lengthCm, referenceDensity, weightErrorPercent, id } = input
+  const insetPercent = input.insetPercent ?? 3
+  const wholeAllowanceMm = input.wholeAllowanceMm ?? 0
+  const trimmedAllowanceMm = input.trimmedAllowanceMm ?? 0
+  if (typeof id !== 'string' || !id || typeof name !== 'string' || !name.trim() ||
+    !positive_(diameterCm) || !positive_(lengthCm) || !positive_(Math.PI * (diameterCm / 2) ** 2 * lengthCm) ||
+    !(referenceDensity === null || positive_(referenceDensity)) ||
+    !Number.isFinite(weightErrorPercent) || weightErrorPercent <= -100 ||
+    ![insetPercent, wholeAllowanceMm, trimmedAllowanceMm].every(n => Number.isFinite(n) && n >= 0) || insetPercent > 50) throw Error('無效木料')
+  return { name, diameterCm, lengthCm, referenceDensity, weightErrorPercent, insetPercent, wholeAllowanceMm, trimmedAllowanceMm, id }
+}
+function version_(profile) {
+  const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(profile), Utilities.Charset.UTF_8)
+  return Utilities.base64EncodeWebSafe(hash)
+}
+function woodRows_(sheet) {
+  return rows_(sheet, 9).map(([name, diameter, length, density, error, inset, whole, trimmed, id]) => {
+    const numeric = n => n === '' ? NaN : Number(n)
+    const profile = settings_({ name, id, diameterCm:numeric(diameter), lengthCm:numeric(length),
+      referenceDensity:density === '' ? null : numeric(density), weightErrorPercent:numeric(error),
+      insetPercent:numeric(inset), wholeAllowanceMm:numeric(whole), trimmedAllowanceMm:numeric(trimmed) })
+    return {profile, version:version_(profile)}
   })
 }
-function current_(versions) {
-  const latest = new Map()
-  for (const entry of versions) {
-    const old = latest.get(entry.profile.id)
-    if (!old || old.sequence < entry.sequence) latest.set(entry.profile.id, entry)
-  }
-  return [...latest.values()].map(({version,profile}) => ({version,profile}))
-}
-function readMaterials() {
-  return current_(versions_(tab_(book_(), woodTab_, false)))
+function readMaterialsV2() {
+  return woodRows_(tab_(book_(), woodTab_, false))
 }
 function doGet() {
-  // Fixed allow-list: this handler never reads a weighing or volume tab.
-  return ContentService.createTextOutput(JSON.stringify({ schema:1, materials:readMaterials() }))
+  return ContentService.createTextOutput(JSON.stringify({schema:2, materials:readMaterialsV2()}))
     .setMimeType(ContentService.MimeType.JSON)
 }
-function writeMaterial(profile, expected) {
-  const p = profile_(profile)
+function writableBook_() {
+  const book = book_()
+  // Check existing headers before creating any missing tabs. Old layouts stay intact.
+  const tabs = [woodTab_, specTab_, volumeTab_, recordTab_]
+  const existing = tabs.map(spec => tab_(book, spec, false))
+  const [woods, specs, volumes, records] = tabs.map((spec,i) => existing[i] || tab_(book,spec,true))
+  return { woods, specs, volumes, records }
+}
+function writeMaterialV2(input, expected) {
+  const profile = settings_(input)
+  const version = version_(profile)
   return locked_(() => {
-    const sheet = tab_(book_(), woodTab_, true)
-    const versions = versions_(sheet), list = current_(versions)
-    const existing = list.find(r => r.profile.id === p.id)
-    const json = JSON.stringify(p)
-    if (existing && JSON.stringify(existing.profile) === json) return {saved:existing}
-    if ((existing ? existing.version : null) !== expected || list.some(r => r.profile.id !== p.id && r.profile.name === p.name)) return {conflict:true}
-    const previous = versions.find(r => JSON.stringify(r.profile) === json)
-    const version = previous ? previous.version : Utilities.getUuid()
-    const sequence = versions.reduce((n,r) => Math.max(n,r.sequence),0)+1
-    sheet.getRange(previous ? previous.row : sheet.getLastRow()+1,1,1,3).setValues([[version,sequence,json]])
-    return {saved:{version,profile:p}}
+    const {woods} = writableBook_()
+    const list = woodRows_(woods)
+    const index = list.findIndex(w => w.profile.id === profile.id)
+    const existing = list[index]
+    if (existing && existing.version === version) return {saved:existing}
+    if ((existing ? existing.version : null) !== expected ||
+      list.some(w => w.profile.id !== profile.id && w.profile.name === profile.name)) return {conflict:true}
+    writeRows_(woods, existing ? index + 2 : woods.getLastRow() + 1, [[profile.name, profile.diameterCm, profile.lengthCm,
+      profile.referenceDensity ?? '', profile.weightErrorPercent, profile.insetPercent, profile.wholeAllowanceMm, profile.trimmedAllowanceMm, profile.id]])
+    return {saved:{profile,version}}
   })
 }
-function saveWeighings(request) {
-  if (!request || !/^[a-f0-9-]{36}$/i.test(request.id) || !Array.isArray(request.entries) || !request.entries.length || request.entries.length > 4) throw Error('無效秤重')
+function validateSubmission_(request) {
+  if (!request || !/^[a-f0-9-]{36}$/i.test(request.id) || !Number.isSafeInteger(request.time) || !positive_(request.time) ||
+    !Number.isFinite(new Date(request.time).getTime()) || !Array.isArray(request.entries) || !request.entries.length || request.entries.length > 4) throw Error('無效秤重')
+  const wood = request.wood
+  if (!wood || typeof wood.materialId !== 'string' || !wood.materialId || !positive_(wood.diameterCm) || !positive_(wood.lengthCm)) throw Error('無效木料規格')
   for (const e of request.entries) {
-    if (!['whole','trimmed'].includes(e.stage) || ![e.rawG,e.processedG,e.volumeCm3].every(positive_)) throw Error('無效秤重')
+    if (!e || !positive_(e.rawG) || !(e.whole || e.trimmed) ||
+      ![e.whole,e.trimmed].every(s => s === null || (s && positive_(s.weightG) && positive_(s.volumeCm3)))) throw Error('無效秤重')
   }
+}
+function saveWeighingsV2(request) {
+  validateSubmission_(request)
   return locked_(() => {
-    const book = book_(), woods = versions_(tab_(book,woodTab_,false))
-    if (!woods.some(w => w.version === request.version)) throw Error('找不到當時木料版本')
-    const volumes = tab_(book,volumeTab_,true), records = tab_(book,recordTab_,true)
-    const knownVolumes = new Map(rows_(volumes,2).map(([id,value]) => [value,id]))
-    const known = new Map(rows_(records,7).filter(r => String(r[0]).startsWith(request.id + '/')).map(r => [r[0],r]))
-    if (known.size && known.size !== request.entries.length) throw Error('紀錄筆數不符')
-    const add = [], newVolumes = [], timestamp = Date.now()
-    request.entries.forEach((e,i) => {
-      // Prefix keeps Sheets from rounding the numeric lookup key.
-      const volumeKey = 'cm3:' + e.volumeCm3
-      let volumeId = knownVolumes.get(volumeKey)
-      if (!volumeId) { volumeId = Utilities.getUuid(); knownVolumes.set(volumeKey,volumeId); newVolumes.push([volumeId,volumeKey]) }
-      const id = request.id + '/' + i
-      const values = [request.version,e.stage,e.rawG,e.processedG,volumeId]
-      const previous = known.get(id)
-      if (previous && JSON.stringify(previous.slice(2)) !== JSON.stringify(values)) throw Error('紀錄編號重複')
-      if (!previous) add.push([id,timestamp,...values])
-    })
-    if (newVolumes.length) volumes.getRange(volumes.getLastRow()+1,1,newVolumes.length,2).setValues(newVolumes)
-    if (add.length) records.getRange(records.getLastRow()+1,1,add.length,7).setValues(add)
-    return {id:request.id,count:request.entries.length}
+    const {woods, specs, volumes, records} = writableBook_()
+    const {materialId, diameterCm, lengthCm} = request.wood
+    if (!woodRows_(woods).some(w => w.profile.id === materialId)) throw Error('找不到木料')
+    const spec = rows_(specs,4).find(r => r[0] === materialId && Number(r[1]) === diameterCm && Number(r[2]) === lengthCm)
+    const specId = spec ? spec[3] : Utilities.getUuid()
+    const knownVolumes = new Map(rows_(volumes,2).map(([value,id]) => [Number(value),id]))
+    const newVolumes = []
+    function volumeId(stage) {
+      if (!stage) return ''
+      if (!knownVolumes.has(stage.volumeCm3)) {
+        const id = Utilities.getUuid()
+        knownVolumes.set(stage.volumeCm3,id)
+        newVolumes.push([stage.volumeCm3,id])
+      }
+      return knownVolumes.get(stage.volumeCm3)
+    }
+    const data = request.entries.map((e,i) => [new Date(request.time), e.rawG, e.whole?.weightG ?? '', e.trimmed?.weightG ?? '',
+      specId, volumeId(e.whole), volumeId(e.trimmed), request.id + '/' + i])
+    // One contiguous write per submission. On retry verify all stored weights and references.
+    const count = records.getLastRow() - 1
+    const matches = count ? records.getRange(2,8,count,1).createTextFinder(request.id + '/').findAll() : []
+    const previous = matches.map(cell => records.getRange(cell.getRow(),1,1,8).getValues()[0])
+    if (previous.length) {
+      const existing = new Map(previous.map(r => [r[7],r]))
+      if (previous.length !== data.length || !data.every(row => {
+        const r = existing.get(row[7])
+        return r && Math.round(r[0].getTime()/1000) === Math.round(row[0].getTime()/1000) &&
+          [1,2,3].every(i => row[i] === '' ? r[i] === '' : r[i] !== '' && Number(r[i]) === row[i]) &&
+          [4,5,6].every(i => row[i] === r[i])
+      })) throw Error('紀錄編號重複')
+    } else {
+      if (!spec) writeRows_(specs, specs.getLastRow()+1, [[materialId,diameterCm,lengthCm,specId]])
+      writeRows_(volumes, volumes.getLastRow()+1, newVolumes)
+      writeRows_(records, records.getLastRow()+1, data)
+    }
+    return {id:request.id, count:data.length}
   })
 }
-function readWeighings(before) {
+function readWeighingsV2(before) {
   const book = book_(), records = tab_(book,recordTab_,false)
   if (!records || records.getLastRow()<2) return {items:[],before:null}
   const end = Math.min(records.getLastRow(), before == null ? records.getLastRow() : Number(before)-1)
   if (!Number.isInteger(end) || end<2) return {items:[],before:null}
   const start = Math.max(2,end-24)
-  const woods = new Map(versions_(tab_(book,woodTab_,false)).map(v => [v.version,v.profile]))
-  const volumes = new Map(rows_(tab_(book,volumeTab_,false),2).map(([id,value]) => [id,Number(value.slice(4))]))
-  const items = records.getRange(start,1,end-start+1,7).getValues().reverse().map(([id,time,version,stage,rawG,processedG,v]) => {
-    const {name,diameterCm,lengthCm} = woods.get(version)
-    return {id,time,wood:{name,diameterCm,lengthCm},stage,rawG,processedG,volumeCm3:volumes.get(v)}
-  })
+  const names = new Map(woodRows_(tab_(book,woodTab_,false)).map(w => [w.profile.id,w.profile.name]))
+  const specs = new Map(rows_(tab_(book,specTab_,false),4).map(([id,d,l,key]) =>
+    [key,{name:names.get(id),diameterCm:Number(d),lengthCm:Number(l)}]))
+  const volumes = new Map(rows_(tab_(book,volumeTab_,false),2).map(([v,id]) => [id,Number(v)]))
+  const stage = (g,id) => g === '' && id === '' ? null : {weightG:Number(g),volumeCm3:volumes.get(id)}
+  const items = records.getRange(start,1,end-start+1,8).getValues().reverse().map(([time,raw,whole,trimmed,s,v1,v2,id]) =>
+    ({id,time:time.getTime(),rawG:Number(raw),wood:specs.get(s),whole:stage(whole,v1),trimmed:stage(trimmed,v2)}))
   return {items,before:start>2 ? start : null}
 }

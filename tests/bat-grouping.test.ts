@@ -100,7 +100,7 @@ describe('grouping preference storage', () => {
     expect(readBatGrouping(storage).settings).toEqual(defaultBatGrouping)
     const settings = { diameterThresholdMm: 61.25, firstGroup: 'baseball' } as const
     expect(saveBatGrouping(storage, settings)).toBe(true)
-    saveMaterialLibrary(storage, { selectedId: 'one', profiles: [{ id: 'one', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.7, weightG: 2100, weightErrorPercent: -3 }] })
+    saveMaterialLibrary(storage, { selectedId: 'one', profiles: [{ id: 'one', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.7, weightErrorPercent: -3 }] })
     saveLengthUnit(storage, 'in'); saveWeightUnit(storage, 'both')
     const nextFiles = createDefaultBatchDisplay()
     expect(nextFiles.visible).toEqual(metricIds.filter(id => id !== 'balancePoint' && id !== 'moi'))

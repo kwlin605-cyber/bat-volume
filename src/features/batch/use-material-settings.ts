@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { positiveFinite } from '../../domain/weight'
 import { materialStorage } from '../../config/weight'
 import { materialForCalculation, type MaterialProfile } from '../../domain/material-profile'
 import { differingFields, editMaterial, reconcileMaterials, type MaterialState, type WoodDifference } from '../../domain/material-sync'
@@ -143,8 +144,13 @@ export function useMaterialSettings(token: string | undefined, notify: (message:
     if (persist({ ...current, profiles, bases })) void sync(choices.some(c => c.useLocal) ? 'save' : 'retry')
   }
   const selected = data.state.profiles.find(p => p.id === data.state.selectedId) ?? null
-  const material = useMemo(() => materialForCalculation(selected), [selected])
-  return { material, profiles: data.state.profiles, selected, applyProfile, selectProfile, bases: data.state.bases,
+  const [trial, setTrial] = useState<{ id: string; input: string } | null>(null)
+  const trialInput = selected && trial?.id === selected.id ? trial.input : ''
+  const parsed = Number(trialInput)
+  const trialWeightG = positiveFinite(parsed) ? parsed : null
+  const material = useMemo(() => materialForCalculation(selected, trialWeightG), [selected, trialWeightG])
+  const setTrialInput = (input: string) => { if (selected) setTrial({ id: selected.id, input }) }
+  return { material, trialInput, setTrialInput, profiles: data.state.profiles, selected, applyProfile, selectProfile, bases: data.state.bases,
     ownerDevice: data.ownerDevice, storageUnavailable: data.unavailable, status, differences, emptyCloud, review, errorText,
     dismiss: () => setReview(false), retry: () => void sync('retry'), decide }
 }

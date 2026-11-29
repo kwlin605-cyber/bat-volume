@@ -6,7 +6,7 @@ import { MaterialSettingsForm } from '../src/features/batch/material-settings-fo
 import { DisplayUnitSettings } from '../src/features/batch/display-unit-settings'
 import { text } from '../src/i18n/zh-TW'
 
-const empty = { selected: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {}, onSelect() {} }
+const empty = { selected: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {}, onSelect() {}, trialDensity: null, trialInput: '', onTrialInput() {} }
 const profile = { id: 'wood', name: '楓木', lengthCm: 90, diameterCm: 7, referenceDensity: null, weightG: null, weightErrorPercent: 0 }
 const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
   ...empty, selected: profile, profiles: [profile],

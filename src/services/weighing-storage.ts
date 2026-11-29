@@ -1,10 +1,23 @@
-import { emptyRows, type Measurement, type WeighingRow } from '../domain/weighing'
+import { emptyRows, type Measurement, type Stage, type WeighingRow, type WoodDimensions } from '../domain/weighing'
 
-export interface Submission { id: string; version: string; entries: Measurement[] }
-interface Draft { revision: string; rows: WeighingRow[]; submission?: Submission }
-interface WoodSpec { materialId: string; name: string; diameterCm: number; lengthCm: number }
-interface StoredMeasurement extends Omit<Measurement, 'volumeCm3'> { id: number; time: number; woodId: number; volumeId: number }
-export interface HistoryItem extends Measurement { id: number; time: number; wood: WoodSpec }
+export interface Submission { id: string; time: number; wood: WoodDimensions; entries: Measurement[] }
+interface Draft { revision: string; rows: WeighingRow[]; submission?: Submission; legacyPending?: boolean }
+interface StoredMeasurement { id: number; time: number; woodId: number; volumeId: number; stage: Stage; rawG: number; processedG: number }
+export interface HistoryItem extends Measurement { id: number; time: number; wood: WoodDimensions & { name: string } }
+interface LegacyRow { raw: string; processed: string; stage: Stage }
+interface StoredDraft {
+  revision: string
+  rows: (WeighingRow | LegacyRow)[]
+  submission?: Submission | { version: string }
+}
+function unpackDraft(stored?: StoredDraft): Draft {
+  if (!stored) return { revision: '', rows: emptyRows() }
+  const rows = stored.rows.map(row => 'stage' in row
+    ? { raw: row.raw, whole: '', trimmed: '', [row.stage]: row.processed }
+    : row)
+  if (stored.submission && 'version' in stored.submission) return { revision: stored.revision, rows, legacyPending: true }
+  return { revision: stored.revision, rows, submission: stored.submission }
+}
 
 // Reopening a panel in the same tab waits for edits from its previous instance.
 const operations = new Map<string, Promise<unknown>>()
@@ -41,7 +54,7 @@ export async function readDraft(key: string): Promise<Draft> {
   const db = await database()
   return new Promise((resolve, reject) => {
     const get = db.transaction('drafts').objectStore('drafts').get(key)
-    get.onsuccess = () => resolve(get.result ?? { revision: '', rows: emptyRows() })
+    get.onsuccess = () => resolve(unpackDraft(get.result))
     get.onerror = () => reject(get.error)
   })
 }
@@ -55,7 +68,7 @@ export async function pendingDraftKeys(): Promise<string[]> {
     cursor.onsuccess = () => {
       const row = cursor.result
       if (!row) return
-      if ((row.value as Draft).submission) keys.push(String(row.key))
+      if ((row.value as StoredDraft).submission && 'wood' in row.value.submission) keys.push(String(row.key))
       row.continue()
     }
     tx.oncomplete = () => resolve(keys)
@@ -73,7 +86,7 @@ async function changeDraft(key: string, revision: string, action: (draft: Draft)
     const get = drafts.get(key)
     let next: Draft, conflict = false
     get.onsuccess = () => {
-      const current: Draft = get.result ?? { revision: '', rows: emptyRows() }
+      const current = unpackDraft(get.result)
       if (current.revision !== revision) { conflict = true; tx.abort(); return }
       try { next = action(current) } catch { conflict = true; tx.abort(); return }
       drafts.put(next, key)
@@ -84,14 +97,23 @@ async function changeDraft(key: string, revision: string, action: (draft: Draft)
 }
 export async function writeDraft(key: string, revision: string, rows: WeighingRow[]) {
   const next = await changeDraft(key, revision, current => {
-    if (current.submission) throw Error()
+    if (current.submission || current.legacyPending) throw Error()
     return { revision: crypto.randomUUID(), rows }
   })
   return next.revision
 }
-export function stageSubmission(key: string, revision: string, rows: WeighingRow[], version: string, entries: Measurement[]) {
-  return changeDraft(key, revision, current => current.submission ? current : {
-    revision: crypto.randomUUID(), rows, submission: { id: crypto.randomUUID(), version, entries },
+export function stageSubmission(key: string, revision: string, rows: WeighingRow[], wood: WoodDimensions, entries: Measurement[]) {
+  return changeDraft(key, revision, current => {
+    if (current.legacyPending) throw Error()
+    return current.submission ? current : {
+      revision: crypto.randomUUID(), rows, submission: { id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) * 1000, wood, entries },
+    }
+  })
+}
+export function recoverLegacyDraft(key: string, revision: string) {
+  return changeDraft(key, revision, current => {
+    if (!current.legacyPending) throw Error()
+    return { revision: crypto.randomUUID(), rows: current.rows }
   })
 }
 export function confirmSubmission(key: string, revision: string, id: string) {
@@ -114,7 +136,8 @@ export async function readHistory(before?: number): Promise<HistoryItem[]> {
       const wood = tx.objectStore('woods').get(record.woodId)
       const volume = tx.objectStore('volumes').get(record.volumeId)
       volume.onsuccess = () => {
-        result.push({ ...record, wood: wood.result, volumeCm3: volume.result.cm3 })
+        result.push({ id: record.id, time: record.time, rawG: record.rawG, wood: wood.result, whole: null, trimmed: null,
+          [record.stage]: { weightG: record.processedG, volumeCm3: volume.result.cm3 } })
         cursor.continue()
       }
     }

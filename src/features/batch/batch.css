@@ -221,7 +221,7 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .weigh-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; margin: 0 0 12px; }
 .weigh-row strong { font-size: 13px; align-self: center; }
 .weigh-row label, .cup-input, .record-workspace > label { display: grid; gap: 4px; font-size: 13px; color: var(--ui-editorText); }
-.weigh-row input, .weigh-row select, .cup-input input, .record-workspace select, .material-field select {
+.weigh-row input, .cup-input input, .record-workspace select, .material-field select {
   min-width: 0; width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--ui-materialDivider); color: var(--ui-editorText); background: var(--color-white);
 }
 .record-workspace > label { margin: 0 0 10px; }
@@ -234,8 +234,7 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .weigh-history li { display: grid; gap: 3px; padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 1023px) {
   .weigh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 6px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--ui-materialDivider); }
-  .weigh-row label:nth-child(3) { grid-column: 2; grid-row: 1; }
-  .weigh-row input, .weigh-row select { min-height: 44px; }
+  .weigh-row input { min-height: 44px; }
   .mobile-specify-box .cup-input { color: var(--ui-mobileHeaderText); }
 }
 

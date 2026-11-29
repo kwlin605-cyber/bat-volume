@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { text } from '../../i18n/zh-TW'
 import { cylinderVolumeCm3, type MaterialProfile } from '../../domain/material-profile'
 import { positiveFinite, validWeightError } from '../../domain/weight'
-import { formatCoordinate, formatCorrectionPercent, formatVolume } from '../../lib/format'
+import { formatCorrectionPercent, formatVolume } from '../../lib/format'
 
 interface MaterialSettingsFormProps {
   profile: MaterialProfile | null
@@ -22,19 +22,17 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
   const weightError = editedError ?? formatCorrectionPercent(originalError)
   const correction = editedError === null ? originalError : Number(editedError)
   const [density, setDensity] = useState(profile?.referenceDensity?.toString() ?? '')
-  const [weight, setWeight] = useState(profile?.weightG?.toString() ?? '')
   const [whole, setWhole] = useState(String(profile?.wholeAllowanceMm ?? 0))
   const [trimmed, setTrimmed] = useState(String(profile?.trimmedAllowanceMm ?? 0))
   const [inset, setInset] = useState(String(profile?.insetPercent ?? 3))
   const [error, setError] = useState('')
   const volume = cylinderVolumeCm3(Number(diameter), Number(length))
-  const weightG = weight === '' ? null : Number(weight)
   const referenceDensity = density === '' ? null : Number(density)
 
   function apply() {
     if (!name.trim()) { setError(text.materialNameRequired); return }
     if (profiles.some(item => item.id !== profile?.id && item.name === name.trim())) { setError(text.duplicateMaterialName); return }
-    if (volume === null || (weightG !== null && !positiveFinite(weightG)) || (referenceDensity !== null && !positiveFinite(referenceDensity))) {
+    if (volume === null || (referenceDensity !== null && !positiveFinite(referenceDensity))) {
       setError(text.invalidPositiveNumber); return
     }
     if (!validWeightError(correction)) { setError(text.invalidWeightError); return }
@@ -44,7 +42,7 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
     const issue = onApply({
       id: profile?.id ?? crypto.randomUUID(), name: name.trim(), diameterCm: Number(diameter), lengthCm: Number(length),
       wholeAllowanceMm: Number(whole), trimmedAllowanceMm: Number(trimmed), insetPercent: Number(inset),
-      weightErrorPercent: correction, weightG, referenceDensity,
+      weightErrorPercent: correction, referenceDensity,
     })
     if (issue) setError(issue)
   }
@@ -62,8 +60,6 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
     <NumberField label={text.selectionInset} unit={text.percentUnit} value={inset} change={setInset} />
     <details className="material-optional"><summary>{text.optionalEstimates}</summary>
       <NumberField label={text.referenceDensity} unit={text.densityUnit} value={density} change={setDensity} optional />
-      <NumberField label={text.materialWeight} unit={text.weightUnit} value={weight} change={setWeight} optional />
-      {volume !== null && positiveFinite(weightG) && <p className="effective-density">{text.densityInUse} {formatCoordinate(weightG / volume)} {text.densityUnit}</p>}
     </details>
     {error && <p className="weight-input-error" role="alert">{error}</p>}
     <div className="material-actions"><Button type="button" variant="outline" onClick={onDismiss}>{text.cancel}</Button><Button type="submit">{profile ? text.saveMaterial : text.saveAndUseMaterial}</Button></div>

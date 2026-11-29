@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { editMaterial, reconcileMaterials, type CloudWood, type MaterialState } from '../src/domain/material-sync'
 import { readMaterialState, saveMaterialLibrary } from '../src/services/material-storage'
 
-const maple = { id: 'local', name: '楓木', diameterCm: 7.1, lengthCm: 94, referenceDensity: null, weightG: null, weightErrorPercent: 2 }
+const maple = { id: 'local', name: '楓木', diameterCm: 7.1, lengthCm: 94, referenceDensity: null, weightErrorPercent: 2 }
 const cloud: CloudWood = { version: 'original', profile: { ...maple, id: 'remote', insetPercent: 3, wholeAllowanceMm: 0 } }
 const first: MaterialState = { profiles: [maple], bases: {}, selectedId: maple.id }
 const synced = reconcileMaterials(first, [cloud]).state
@@ -39,6 +39,17 @@ describe('木料同步', () => {
     expect(conflict.changes).toEqual([])
     expect(reconcileMaterials(synced, [other]).state.profiles[0].lengthCm).toBe(96)
     expect(reconcileMaterials(state, [{ ...other, profile: { ...other.profile, lengthCm:100 } }]).differences).toEqual([])
+  })
+  it('drops older device weights from the current library and synchronization snapshots', () => {
+    const legacy = {version:4, library:{profiles:[{...maple,weightG:2000}],selectedId:'local'},
+      bases:{local:{ ...cloud, profile:{...cloud.profile,weightG:2000} }},ownerDevice:true}
+    let raw = JSON.stringify(legacy)
+    const store = {getItem: () => raw, setItem: (_key: string, value: string) => { raw = value }}
+    const {state} = readMaterialState(store)
+    expect(state.profiles[0]).not.toHaveProperty('weightG')
+    expect(state.bases.local?.profile).not.toHaveProperty('weightG')
+    expect(saveMaterialLibrary(store,state,legacy.bases,true)).toBe(true)
+    expect(raw).not.toContain('weightG')
   })
   it('distinguishes consent to add a new wood from a previously unlinked local wood', () => {
     const wood = {...maple, name:'樺木', id:'birch'}

@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { StockPosition } from '../../domain/weighing'
 import type { MaterialProfile } from '../../domain/material-profile'
 import { text } from '../../i18n/zh-TW'
-import { formatCorrectionPercent } from '../../lib/format'
+import { formatCoordinate, formatCorrectionPercent } from '../../lib/format'
 import { BladeWidthSettings } from './blade-width-settings'
+import { NumberField } from './material-number-field'
 import { MaterialSelector } from './material-selector'
 import { MaterialSettingsForm } from './material-settings-form'
 import { SettingsDialog } from './settings-dialog'
@@ -19,13 +20,16 @@ interface Props {
   unitPreferences?: ReactNode
   position?: StockPosition
   onPosition?: (value: StockPosition) => boolean | void
+  trialDensity: number | null
+  trialInput: string
+  onTrialInput: (value: string) => void
   onMachineSaved?: () => void
   syncControls?: ReactNode
   storageUnavailable?: boolean
 }
 
 export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismiss, bladeWidthMm,
-  onBladeWidthChange, unitPreferences, position, onPosition, onMachineSaved, syncControls, storageUnavailable }: Props) {
+  onBladeWidthChange, unitPreferences, position, onPosition, onMachineSaved, trialDensity, trialInput, onTrialInput, syncControls, storageUnavailable }: Props) {
   const mobile = Boolean(unitPreferences)
   const [expanded, setExpanded] = useState(false)
   const [editor, setEditor] = useState<{ profile: MaterialProfile | null } | null>(null)
@@ -75,6 +79,10 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
                 <div><dt>{text.trimmedAllowance}</dt><dd>{selected.trimmedAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
                 <div><dt>{text.selectionInset}</dt><dd>{selected.insetPercent ?? 3}%</dd></div>
               </dl>
+              <NumberField label={text.trialMaterialWeight} unit={text.weightUnit} value={trialInput} change={onTrialInput} optional />
+              {trialDensity !== null && <p className="effective-density">{text.densityInUse} {formatCoordinate(trialDensity)} {text.densityUnit}</p>}
+              {trialInput && trialDensity === null &&
+                <p role="alert" className="weight-input-error">{text.invalidPositiveNumber}</p>}
             </>}
             <BladeWidthSettings onSaved={onMachineSaved} position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
           </>}

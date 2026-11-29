@@ -11,6 +11,10 @@ function validLibrary(library: MaterialLibrary): boolean {
   return ids.size === library.profiles.length && (ids.size === 0 ? library.selectedId === null : (typeof library.selectedId === 'string' && ids.has(library.selectedId)))
 }
 
+// Project older device records onto the current settings before using or syncing them.
+function settingsOnly({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }: MaterialLibrary['profiles'][number]) {
+  return { id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }
+}
 export function readMaterialState(storage: SettingsStorage) {
   const empty: MaterialState = { ...emptyLibrary(), bases: {} }
   try {
@@ -19,10 +23,11 @@ export function readMaterialState(storage: SettingsStorage) {
     if (saved?.version !== materialStorage.version || !validLibrary(saved.library)) {
       return { state: empty, ownerDevice: false, unavailable: false }
     }
-    const state: MaterialState = { ...saved.library, bases: {} }
+    const state: MaterialState = { ...saved.library, profiles: saved.library.profiles.map(settingsOnly), bases: {} }
     for (const profile of state.profiles) {
       const base = saved.bases?.[profile.id]
-      if (base === null || validCloudWoods([base])) state.bases[profile.id] = base
+      if (base === null) state.bases[profile.id] = null
+      else if (validCloudWoods([base])) state.bases[profile.id] = { version: base.version, profile: settingsOnly(base.profile) }
     }
     return { state, ownerDevice: saved.ownerDevice === true, unavailable: false }
   } catch { return { state: empty, ownerDevice: false, unavailable: true } }
@@ -36,9 +41,10 @@ export function readMaterialLibrary(storage: SettingsStorage) {
 export function saveMaterialLibrary(storage: SettingsStorage, library: MaterialLibrary, bases?: MaterialState['bases'], ownerDevice = false) {
   if (!validLibrary(library)) return false
   try {
-    const profiles = library.profiles.map(({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }) =>
-      ({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, weightG, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }))
-    storage.setItem(materialStorage.key, JSON.stringify({ version: materialStorage.version, ...(bases ? { bases, ownerDevice } : {}), library: { profiles, selectedId: library.selectedId } }))
+    const profiles = library.profiles.map(settingsOnly)
+    const snapshots = bases && Object.fromEntries(Object.entries(bases).map(([id, base]) =>
+      [id, base && { version: base.version, profile: settingsOnly(base.profile) }]))
+    storage.setItem(materialStorage.key, JSON.stringify({ version: materialStorage.version, ...(snapshots ? { bases: snapshots, ownerDevice } : {}), library: { profiles, selectedId: library.selectedId } }))
     return true
   } catch { return false }
 }

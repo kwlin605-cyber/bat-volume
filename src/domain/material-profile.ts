@@ -11,7 +11,6 @@ export interface MaterialProfile {
   insetPercent?: number
   weightErrorPercent: number
   referenceDensity: number | null
-  weightG: number | null
 }
 export interface MaterialLibrary {
   profiles: MaterialProfile[]
@@ -30,17 +29,16 @@ export function validMaterialProfile(profile: MaterialProfile): boolean {
     && [profile.wholeAllowanceMm, profile.trimmedAllowanceMm].every(n => n === undefined || (Number.isFinite(n) && n >= 0))
     && (profile.insetPercent === undefined || (Number.isFinite(profile.insetPercent) && profile.insetPercent >= 0 && profile.insetPercent <= 50))
     && validWeightError(profile.weightErrorPercent)
-    && (profile.weightG === null || positiveFinite(profile.weightG))
     && (profile.referenceDensity === null || positiveFinite(profile.referenceDensity))
 }
 
-export function materialForCalculation(profile: MaterialProfile | null): MaterialSettings {
+export function materialForCalculation(profile: MaterialProfile | null, trialWeightG: number | null = null): MaterialSettings {
   if (!profile) return initialMaterialSettings
   return {
     diameterCm: profile.diameterCm, lengthCm: profile.lengthCm,
     insetPercent: profile.insetPercent ?? 3,
     volumeCm3: cylinderVolumeCm3(profile.diameterCm, profile.lengthCm),
-    weightErrorPercent: profile.weightErrorPercent, referenceDensity: profile.referenceDensity, weightG: profile.weightG,
+    weightErrorPercent: profile.weightErrorPercent, referenceDensity: profile.referenceDensity, weightG: trialWeightG,
   }
 }
 

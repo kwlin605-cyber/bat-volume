@@ -1,6 +1,6 @@
 import { saveProfile, validMaterialProfile, type MaterialLibrary, type MaterialProfile } from './material-profile'
 
-export const materialFields = ['name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'wholeAllowanceMm', 'trimmedAllowanceMm', 'insetPercent', 'referenceDensity', 'weightG'] as const
+export const materialFields = ['name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'wholeAllowanceMm', 'trimmedAllowanceMm', 'insetPercent', 'referenceDensity'] as const
 export type MaterialField = typeof materialFields[number]
 export interface CloudWood { version: string; profile: MaterialProfile }
 // Keys are device-local IDs so selections and weighing drafts survive a same-name import.

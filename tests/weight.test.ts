@@ -104,7 +104,7 @@ describe('requirement draft validation', () => {
 })
 
 describe('named cylinder profiles', () => {
-  const profile = { id: 'maple', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.75, weightG: 2000, weightErrorPercent: -3.25 }
+  const profile = { id: 'maple', name: '楓木', diameterCm: 7, lengthCm: 90, referenceDensity: 0.75, weightErrorPercent: -3.25 }
   const empty = { profiles: [], selectedId: null }
   const first = saveProfile(empty, profile)
   function memory(raw: string | null = null): SettingsStorage {
@@ -119,7 +119,7 @@ describe('named cylinder profiles', () => {
     expect(materialForCalculation(null).volumeCm3).toBeNull()
   })
   it('restores all named sizes, the selected identity and full-precision corrections', () => {
-    const second = { ...profile, id: 'ash', name: '白蠟', diameterCm: 8, lengthCm: 92, referenceDensity: null, weightG: null }
+    const second = { ...profile, id: 'ash', name: '白蠟', diameterCm: 8, lengthCm: 92, referenceDensity: null }
     const both = saveProfile(first, second)
     const updated = saveProfile(both, { ...profile, name: '短楓木', weightErrorPercent: 1.234567 })
     expect(both.selectedId).toBe(second.id)
@@ -149,9 +149,12 @@ describe('named cylinder profiles', () => {
   })
   it('persists only the profile fields, excluding temporary measurements and file targets', () => {
     const storage = memory()
-    const draft = { ...profile, finishedG: 850, requirements: { bat: { min: 850, max: 850 } } }
+    const draft = { ...profile, weightG: 2000, finishedG: 850, requirements: { bat: { min: 850, max: 850 } } }
     expect(saveMaterialLibrary(storage, saveProfile(empty, draft))).toBe(true)
     expect(readMaterialLibrary(storage).library).toEqual(first)
+    expect(storage.getItem(materialStorage.key)).not.toContain('weightG')
+    expect(materialForCalculation(draft).weightG).toBeNull()
+    expect(materialForCalculation(draft, 2100).weightG).toBe(2100)
   })
   const size = { lengthMm: 900, maximumDiameterMm: 70 }
   it.each([[901, 70, 'materialTooShort'], [900, 70.01, 'materialTooThin'], [901, 71, 'materialTooShortAndThin']])(

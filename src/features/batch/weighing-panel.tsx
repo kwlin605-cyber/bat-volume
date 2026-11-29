@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MaterialProfile } from '../../domain/material-profile'
-import { emptyRows, prepareMeasurements, type Stage, type StageVolumes, type StockPosition, type WeighingRow } from '../../domain/weighing'
+import { emptyRows, prepareMeasurements, stages, type StageVolumes, type StockPosition, type WeighingRow } from '../../domain/weighing'
 import { text } from '../../i18n/zh-TW'
 import { formatVolume } from '../../lib/format'
-import { readDraft, readHistory, stageSubmission, type Submission, withDraft, writeDraft, type HistoryItem } from '../../services/weighing-storage'
+import { readDraft, readHistory, stageSubmission, recoverLegacyDraft, type Submission, withDraft, writeDraft, type HistoryItem } from '../../services/weighing-storage'
 import { Button } from '../../components/ui/button'
 import type { AnalysisEntry } from '../../services/analysis-state'
 
@@ -12,7 +12,7 @@ import type { WeighingFeedback } from '../../hooks/use-weighing-sync'
 import { SheetConnectionError } from '../../services/google-sheet'
 
 const stageText = { whole: text.wholeStage, trimmed: text.trimmedStage }
-type Props = { token?: string; woodVersion?: string; feedback: Record<string, WeighingFeedback>; retry: () => void; expire: () => void; login: () => void; wood: MaterialProfile; entry: AnalysisEntry; width: number; position: StockPosition; loadFile: (id: string) => Promise<File | null> }
+type Props = { token?: string; materialId?: string; feedback: Record<string, WeighingFeedback>; retry: () => void; expire: () => void; login: () => void; wood: MaterialProfile; entry: AnalysisEntry; width: number; position: StockPosition; loadFile: (id: string) => Promise<File | null> }
 
 function History({ refresh, token, expire }: { refresh: number; token?: string; expire: () => void }) {
   const [open, setOpen] = useState(false)
@@ -38,21 +38,23 @@ function History({ refresh, token, expire }: { refresh: number; token?: string; 
     <summary>{token ? text.cloudHistory : text.localHistory}</summary>
     {loading ? <p role="status">{text.loading}</p> : failed ? <p role="alert">{token ? text.sheetIssues.network : text.localWriteFailed}</p> : items.length ? <ol className="weigh-history">
       {items.map(row => <li key={row.id}>
-        <strong>{row.wood.name} · {stageText[row.stage]}</strong>
+        <strong>{row.wood.name}</strong>
         <span>{row.wood.diameterCm} × {row.wood.lengthCm} {text.centimetreUnit} · {new Date(row.time).toLocaleDateString(text.locale)}</span>
-        <span>{text.rawWeight} {row.rawG} {text.weightUnit} · {text.processedMass} {row.processedG} {text.weightUnit} · {formatVolume(row.volumeCm3)} {text.volumeUnit}</span>
+        <span>{text.rawWeight} {row.rawG} {text.weightUnit}</span>
+        {stages.map(stage => row[stage] && <span key={stage}>{stageText[stage]} · {row[stage].weightG} {text.weightUnit} · {formatVolume(row[stage].volumeCm3)} {text.volumeUnit}</span>)}
       </li>)}
     </ol> : <p>{text.noHistory}</p>}
     {!loading && !failed && nextPage !== null && <button type="button" onClick={() => setPage(nextPage!)}>{text.historyMore}</button>}
   </details>
 }
 
-export function WeighingPanel({ wood, entry, width, position, loadFile, token, woodVersion, feedback, retry, expire, login }: Props) {
+export function WeighingPanel({ wood, entry, width, position, loadFile, token, materialId, feedback, retry, expire, login }: Props) {
   const model = entry.origin?.kind === 'preset' ? entry.origin.id : entry.id
   const key = JSON.stringify([model, wood.id])
   const [rows, setRows] = useState(emptyRows)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [legacyPending, setLegacyPending] = useState(false)
   const [pending, setPending] = useState<Submission>()
   const delivery = pending && feedback[key]?.id === pending.id ? feedback[key] : undefined
   const sending = !!token && delivery?.status === 'sending'
@@ -61,11 +63,13 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, w
   const [refresh, setRefresh] = useState(0)
   const revision = useRef('')
   const mounted = useRef(false)
-  const [volumes, setVolumes] = useState<StageVolumes | null>(null)
+  const calculation = useMemo(() => ({ wood, width, position, entryId: entry.id }), [wood, width, position, entry.id])
+  const [computed, setComputed] = useState<{ calculation: typeof calculation; volumes: StageVolumes } | null>(null)
+  const volumes = computed?.calculation === calculation ? computed.volumes : null
   useEffect(() => {
     let live = true
     mounted.current = true
-    withDraft(key, () => readDraft(key)).then(draft => { if (live) { revision.current = draft.revision; setRows(draft.rows); setPending(draft.submission); setReady(true) } })
+    withDraft(key, () => readDraft(key)).then(draft => { if (live) { revision.current = draft.revision; setRows(draft.rows); setPending(draft.submission); setLegacyPending(!!draft.legacyPending); setReady(true) } })
       .catch(() => { if (live) setStorageError(text.localWriteFailed) })
     return () => { live = false; mounted.current = false }
   }, [key])
@@ -73,17 +77,17 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, w
     let live = true
     let worker: Worker | undefined
     const unknown = { whole: null, trimmed: null }
-    setVolumes(null)
-    loadFile(entry.id).then(file => {
+    const accept = (volumes: StageVolumes) => { if (live) setComputed({ calculation, volumes }) }
+    loadFile(calculation.entryId).then(file => {
       if (!live) return
-      if (!file) { setVolumes(unknown); return }
+      if (!file) { accept(unknown); return }
       worker = new Worker(new URL('../../workers/weighing.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = e => { if (live) setVolumes(e.data); worker?.terminate() }
-      worker.onerror = () => { if (live) setVolumes(unknown); worker?.terminate() }
-      worker.postMessage({ file, wood, width, position })
-    }).catch(() => { if (live) setVolumes(unknown) })
+      worker.onmessage = e => { accept(e.data); worker?.terminate() }
+      worker.onerror = () => { accept(unknown); worker?.terminate() }
+      worker.postMessage({ file, wood: calculation.wood, width: calculation.width, position: calculation.position })
+    }).catch(() => { accept(unknown) })
     return () => { live = false; worker?.terminate() }
-  }, [loadFile, entry.id, wood, width, position])
+  }, [loadFile, calculation])
 
   function failure(error: unknown) {
     if (!mounted.current) return
@@ -118,11 +122,11 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, w
     if (!volumes || busy) return
     const result = prepareMeasurements(rows, volumes)
     if (!result.measurements) { setMessage(text[result.error]); return }
-    if (!woodVersion) { setMessage(text.recordNeedsWood); return }
+    if (!materialId) { setMessage(text.recordNeedsWood); return }
     setBusy(true)
     try {
       await withDraft(key, async () => {
-        const draft = await stageSubmission(key, revision.current, rows, woodVersion, result.measurements)
+        const draft = await stageSubmission(key, revision.current, rows, { materialId, diameterCm: wood.diameterCm, lengthCm: wood.lengthCm }, result.measurements)
         revision.current = draft.revision
         retry()
         if (mounted.current) { setPending(draft.submission); setMessage(text.recordPending) }
@@ -132,20 +136,24 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, w
   }
   return <section className="weigh-panel" aria-label={text.weighing}>
     <h3>{text.weighing} · {wood.name}</h3>
-    {volumes && <dl className="weigh-volumes" aria-label={text.stageVolume}>{(['whole', 'trimmed'] as const).map(stage => <div key={stage}>
+    {volumes && <dl className="weigh-volumes" aria-label={text.stageVolume}>{stages.map(stage => <div key={stage}>
       <dt>{stageText[stage]}</dt><dd>{volumes[stage] === null ? text.missingValue : formatVolume(volumes[stage]) + ' ' + text.volumeUnit}</dd>
     </div>)}</dl>}
-    <fieldset disabled={!ready || busy || !!pending}>
+    <fieldset disabled={!ready || busy || !!pending || legacyPending}>
       {rows.map((row, i) => <div className="weigh-row" key={i} role="group" aria-label={text.recordRow(i + 1)}>
         <strong>{text.recordRow(i + 1)}</strong>
         <label>{text.rawWeight} ({text.weightUnit})<input type="number" min="0" step="any" inputMode="decimal" value={row.raw} onChange={e => edit(i, { raw: e.target.value })} /></label>
-        <label>{text.processStage}<select value={row.stage} onChange={e => edit(i, { stage: e.target.value as Stage })}>
-          <option value="whole">{text.wholeStage}</option><option value="trimmed">{text.trimmedStage}</option>
-        </select></label>
-        <label>{text.processedMass} ({text.weightUnit})<input type="number" min="0" step="any" inputMode="decimal" value={row.processed} onChange={e => edit(i, { processed: e.target.value })} /></label>
+        {stages.map(stage => <label key={stage}>{stage === 'whole' ? text.wholeMass : text.trimmedMass} ({text.weightUnit})
+          <input type="number" min="0" step="any" inputMode="decimal" value={row[stage]} onChange={e => edit(i, { [stage]: e.target.value })} />
+        </label>)}
       </div>)}
     </fieldset>
-    <Button type="button" disabled={!ready || busy || sending || (!pending && !volumes)} onClick={save}>{pending ? text.syncRetry : text.saveMeasurements}</Button>
+    {legacyPending && <p role="alert">{text.legacyDraft} <button type="button" onClick={() => {
+      void withDraft(key, () => recoverLegacyDraft(key, revision.current)).then(draft => {
+        if (mounted.current) { revision.current = draft.revision; setLegacyPending(false) }
+      }).catch(failure)
+    }}>{text.restoreDraft}</button></p>}
+    <Button type="button" disabled={!ready || busy || legacyPending || sending || (!pending && !volumes)} onClick={save}>{pending ? text.syncRetry : text.saveMeasurements}</Button>
     {!token && <p>{text.recordNeedsLogin} <button type="button" onClick={login}>{text.syncLogin}</button></p>}
     <p role="status">{pending
       ? (sending ? text.syncLabels.checking : delivery?.status === 'failed' ? text.recordRetry : text.recordPending)

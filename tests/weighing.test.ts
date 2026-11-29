@@ -4,7 +4,7 @@ import { defaultPosition, emptyRows, prepareMeasurements, weighingVolumes } from
 import { calculateMaterialWeight } from '../src/domain/weight'
 import { materialForCalculation, type MaterialProfile } from '../src/domain/material-profile'
 
-const wood: MaterialProfile = { id: 'a', name: '楓木', diameterCm: 7.1, lengthCm: 94, weightErrorPercent: 2, referenceDensity: null, weightG: null }
+const wood: MaterialProfile = { id: 'a', name: '楓木', diameterCm: 7.1, lengthCm: 94, weightErrorPercent: 2, referenceDensity: null }
 const sample = readFileSync('src/assets/anc/拿/318-V2.anc', 'utf8')
 describe('秤重階段', () => {
   it('matches machine replay on 318-V2 and leaves the nominal body unchanged', () => {
@@ -29,10 +29,18 @@ describe('秤重階段', () => {
     rows[0].raw = '2100'
     const volumes = { whole: 1500, trimmed: null }
     expect(prepareMeasurements(rows, volumes)).toEqual({ error: 'pairRequired' })
-    rows[1] = { raw: '2000', processed: '930', stage: 'whole' }
-    expect(prepareMeasurements(rows, volumes)).toEqual({ measurements: [{ rawG: 2000, processedG: 930, stage: 'whole', volumeCm3: 1500 }] })
-    rows[1].stage = 'trimmed'
+    rows[1] = { raw: '2000', whole: '930', trimmed: '' }
+    const whole = { weightG: 930, volumeCm3: 1500 }
+    expect(prepareMeasurements(rows, volumes)).toEqual({ measurements: [{ rawG: 2000, whole, trimmed: null }] })
+    rows[1].trimmed = '870'
     expect(prepareMeasurements(rows, volumes)).toEqual({ error: 'noStageVolume' })
+    const trimmed = { weightG: 870, volumeCm3: 1260 }
+    rows[2] = { raw:'2050', whole:'', trimmed:'870' }
+    expect(prepareMeasurements(rows, {whole:1500,trimmed:1260})).toEqual({measurements:[
+      {rawG:2000,whole,trimmed}, {rawG:2050,whole:null,trimmed},
+    ]})
+    rows[1].whole = '-2'
+    expect(prepareMeasurements(rows, volumes)).toEqual({error:'invalidPositiveNumber'})
   })
   it('widens the allowed finished upper weight in grams before insetting the raw stock interval', () => {
     const material = { ...materialForCalculation(wood), weightErrorPercent: 0, volumeCm3: 2000 }

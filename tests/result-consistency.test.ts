@@ -72,7 +72,7 @@ it('keeps the target and explains undersized stock on both screens and in both r
   if (result.status !== 'calculated') throw new Error('Expected a calculated bat')
   const entry = { id: 'bat', source: result.source, state: { status: 'result' as const, result } }
   const requirement = { min: 850, max: 850 }
-  const material = materialForCalculation({ id: 'short', name: '短料', diameterCm: 9, lengthCm: 80, referenceDensity: null, weightG: null, weightErrorPercent: 0 })
+  const material = materialForCalculation({ id: 'short', name: '短料', diameterCm: 9, lengthCm: 80, referenceDensity: null, weightErrorPercent: 0 })
   const view = buildBatchView([entry], ['batWeight', 'materialWeight'], { key: 'name', direction: 'asc' }, { material, requirements: { bat: requirement } })
   const row = view.rows[0]
   expect(row.cells.batWeight.value).toBe(850)

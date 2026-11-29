@@ -42,21 +42,30 @@ export function weighingVolumes(anc: string, wood: MaterialProfile, width: numbe
   return volumes
 }
 
-export interface WeighingRow { raw: string; processed: string; stage: Stage }
+export const stages = ['whole', 'trimmed'] as const
+export interface WeighingRow { raw: string; whole: string; trimmed: string }
 export function emptyRows(): WeighingRow[] {
-  return Array.from({ length: 4 }, () => ({ raw: '', processed: '', stage: 'whole' }))
+  return Array.from({ length: 4 }, () => ({ raw: '', whole: '', trimmed: '' }))
 }
-export interface Measurement { rawG: number; processedG: number; stage: Stage; volumeCm3: number }
+export interface StageMeasurement { weightG: number; volumeCm3: number }
+export interface Measurement { rawG: number; whole: StageMeasurement | null; trimmed: StageMeasurement | null }
+export interface WoodDimensions { materialId: string; diameterCm: number; lengthCm: number }
+
 export function prepareMeasurements(rows: WeighingRow[], volumes: StageVolumes) {
   const measurements: Measurement[] = []
   for (const row of rows) {
-    if ((row.raw && !positiveFinite(Number(row.raw))) || (row.processed && !positiveFinite(Number(row.processed)))) {
+    if ([row.raw, row.whole, row.trimmed].some(v => v && !positiveFinite(Number(v)))) {
       return { error: 'invalidPositiveNumber' } as const
     }
-    if (!row.raw || !row.processed) continue
-    const volumeCm3 = volumes[row.stage]
-    if (!positiveFinite(volumeCm3)) return { error: 'noStageVolume' } as const
-    measurements.push({ rawG: Number(row.raw), processedG: Number(row.processed), stage: row.stage, volumeCm3 })
+    if (!row.raw || (!row.whole && !row.trimmed)) continue
+    const item: Measurement = { rawG: Number(row.raw), whole: null, trimmed: null }
+    for (const stage of stages) {
+      if (!row[stage]) continue
+      const volumeCm3 = volumes[stage]
+      if (!positiveFinite(volumeCm3)) return { error: 'noStageVolume' } as const
+      item[stage] = { weightG: Number(row[stage]), volumeCm3 }
+    }
+    measurements.push(item)
   }
   return measurements.length ? { measurements } as const : { error: 'pairRequired' } as const
 }
