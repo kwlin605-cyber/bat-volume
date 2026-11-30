@@ -1,5 +1,6 @@
 import { clipProfile, integrateVolumeMm3 } from './geometry/volume'
 import type { MaterialProfile } from './material-profile'
+import { fromGrams, toGrams, type WeightUnit } from './weight-unit'
 import { positiveFinite } from './weight'
 import { stockSetup, stockCuts, type StockPosition } from './machined-stock'
 export { defaultPosition, validPosition, type StockPosition } from './machined-stock'
@@ -20,9 +21,14 @@ export function weighingVolumes(anc: string, wood: MaterialProfile, width: numbe
 }
 
 export const stages = ['whole', 'trimmed'] as const
-export interface WeighingRow { raw: string; whole: string; trimmed: string }
+// Drafts written before ounce entry have an untagged gram value.
+export interface WeighingRow { raw: string; rawUnit?: WeightUnit; whole: string; trimmed: string }
+export function rawInputOz(row: WeighingRow): string {
+  if (!row.raw || row.rawUnit === 'oz') return row.raw
+  return String(fromGrams(Number(row.raw), 'oz'))
+}
 export function emptyRows(): WeighingRow[] {
-  return Array.from({ length: 4 }, () => ({ raw: '', whole: '', trimmed: '' }))
+  return Array.from({ length: 4 }, () => ({ raw: '', rawUnit: 'oz', whole: '', trimmed: '' }))
 }
 export interface StageMeasurement { weightG: number; volumeCm3: number }
 export interface Measurement { rawG: number; whole: StageMeasurement | null; trimmed: StageMeasurement | null }
@@ -35,7 +41,9 @@ export function prepareMeasurements(rows: WeighingRow[], volumes: StageVolumes) 
       return { error: 'invalidPositiveNumber' } as const
     }
     if (!row.raw || (!row.whole && !row.trimmed)) continue
-    const item: Measurement = { rawG: Number(row.raw), whole: null, trimmed: null }
+    const rawG = toGrams(Number(row.raw), row.rawUnit ?? 'g')
+    if (!positiveFinite(rawG)) return { error: 'invalidPositiveNumber' } as const
+    const item: Measurement = { rawG, whole: null, trimmed: null }
     for (const stage of stages) {
       if (!row[stage]) continue
       const volumeCm3 = volumes[stage]

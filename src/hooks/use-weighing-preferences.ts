@@ -1,15 +1,19 @@
 import { useState } from 'react'
 import { defaultPosition, validPosition, type StockPosition } from '../domain/weighing'
 
-interface Preferences { mode: 'estimate' | 'record'; model: string; position: StockPosition }
+export type CalculationMode = 'target' | 'stock'
+interface Preferences { mode: CalculationMode; position: StockPosition }
 const key = 'bat-volume.weighing-preferences'
-const defaults: Preferences = { mode: 'estimate', model: '', position: defaultPosition }
+const defaults: Preferences = { mode: 'target', position: defaultPosition }
 export function useWeighingPreferences() {
   const [state, setState] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as Preferences | null
-      const valid = stored && ['estimate', 'record'].includes(stored.mode) && typeof stored.model === 'string' && validPosition(stored.position)
-      return { value: valid ? stored : defaults, unavailable: false }
+      const value: Preferences = {
+        mode: stored?.mode === 'stock' ? 'stock' : 'target',
+        position: stored && validPosition(stored.position) ? stored.position : defaults.position,
+      }
+      return { value, unavailable: false }
     } catch { return { value: defaults, unavailable: true } }
   })
   function change(patch: Partial<Preferences>) {

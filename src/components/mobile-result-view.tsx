@@ -1,17 +1,18 @@
-import { type ReactNode, useRef, useState } from 'react'
-import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Plus, Settings2, X } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Settings2, X } from 'lucide-react'
 import type { AnalysisEntry } from '../services/analysis-state'
 import type { MaterialSettings, WeightRange } from '../domain/weight'
 import { calculateMaterialWeight } from '../domain/weight'
 import type { WeightDisplayMode } from '../domain/weight-unit'
 import type { LengthDisplayMode } from '../domain/length-unit'
 import { materialWeightNotice } from '../lib/material-weight-notice'
-import { weightDisplay, weightHeaderUnit, weightUnitLabel } from '../lib/weight-display'
+import { weightDisplay, weightUnitLabel } from '../lib/weight-display'
 import { lengthDisplay } from '../lib/length-display'
 import { formatCoordinate, formatDimension, formatVolume } from '../lib/format'
 import { displayFileName } from '../lib/file-name'
 import { diagnosticText, gripDiagnosticText, text } from '../i18n/zh-TW'
-import { parseRequirement } from '../features/batch/weight-input'
+import { MobileWeightControls, RecordDialogButton } from './mobile-weight-controls'
+import type { CalculationMode } from '../hooks/use-weighing-preferences'
 import { MobilePreviewDialog } from './mobile-preview-dialog'
 import { calculateBatProperties } from '../domain/bat-properties'
 import { BatPropertiesSummary } from './bat-properties-summary'
@@ -19,6 +20,11 @@ import type { MassPropertyUnits } from '../domain/mass-property-units'
 import { defaultMassPropertyUnits } from '../config/mass-properties'
 
 interface Props {
+  calculationMode?: CalculationMode
+  onCalculationModeChange?: (value: CalculationMode) => void
+  hasWood?: boolean
+  trialOz?: string
+  onTrialOzChange?: (value: string) => void
   recordPanel?: ReactNode
   massUnits?: MassPropertyUnits
   entry: AnalysisEntry
@@ -35,7 +41,7 @@ interface Props {
 }
 
 export function MobileResultView({
-  entry, recordPanel,
+  entry, recordPanel, calculationMode = 'target', onCalculationModeChange, hasWood = true, trialOz = '', onTrialOzChange,
   material,
   weightUnit,
   lengthUnit,
@@ -47,27 +53,20 @@ export function MobileResultView({
   massUnits = defaultMassPropertyUnits,
 }: Props) {
   const [show3d, setShow3d] = useState(false)
-  const [specifying, setSpecifying] = useState(false)
-  const [weightInputMin, setWeightInputMin] = useState('')
-  const [weightInputMax, setWeightInputMax] = useState('')
-  const [cup, setCup] = useState('0')
-  const [inputError, setInputError] = useState<string | null>(null)
-  const minInputRef = useRef<HTMLInputElement>(null)
-  const maxInputRef = useRef<HTMLInputElement>(null)
-  const isCancellingRef = useRef(false)
-
   const state = entry.state
   const source = entry.source
   const result = state.status === 'result' ? state.result : null
   const calculated = result?.status === 'calculated'
-  const properties = calculateBatProperties(result, material, requirement)
-
-  // When a requirement is set, we calculate material weight based on requirement
+  const stockMode = calculationMode === 'stock'
+  const target = stockMode ? null : requirement
+  const activeMaterial = stockMode ? { ...material, referenceDensity: null } : { ...material, weightG: null }
   const materialCalc = calculated && result
-    ? calculateMaterialWeight(material, result.volumeCm3, requirement, result.dimensions)
+    ? calculateMaterialWeight(activeMaterial, result.volumeCm3, target, result.dimensions)
     : null
-
-  const notice = materialWeightNotice(materialCalc, Boolean(requirement))
+  const notice = materialWeightNotice(materialCalc, Boolean(target))
+  const usableMaterial = stockMode && materialCalc?.kind !== 'reference' ? { ...activeMaterial, weightG: null } : activeMaterial
+  const properties = calculateBatProperties(result, usableMaterial, target)
+  const recordButton = recordPanel && <RecordDialogButton model={displayFileName(source.name)}>{recordPanel}</RecordDialogButton>
   const batWeightFormatted = properties.weightG
     ? weightDisplay(properties.weightG.min, properties.weightG.max, 'g')
     : null
@@ -85,92 +84,6 @@ export function MobileResultView({
 
   const maxDia = dimensions?.maximumDiameterMm ?? null
   const gripDia = grip?.status === 'detected' ? grip.diameterMm : null
-
-  function handleApplySpecifiedWeight() {
-    setInputError(null)
-    const minRaw = weightInputMin.trim()
-    const maxRaw = weightInputMax.trim() || minRaw
-
-    if (!minRaw && !maxRaw) {
-      handleCancelSpecifying()
-      return
-    }
-
-    const parsed = parseRequirement(minRaw, maxRaw, 'g', requirement, cup)
-    if (parsed.error || !parsed.range) {
-      setInputError(parsed.error === 'cup' ? text.invalidCupAllowance : parsed.error === 'range' ? text.invalidWeightRange : text.invalidPositiveNumber)
-      return
-    }
-
-    onRequirementChange?.(parsed.range)
-    setCup('0')
-    setSpecifying(false)
-    setWeightInputMin('')
-    setWeightInputMax('')
-  }
-
-  function handleBoxBlur(e: React.FocusEvent<HTMLDivElement>) {
-    if (isCancellingRef.current) {
-      isCancellingRef.current = false
-      return
-    }
-    // If focus is still within the specify box (e.g. switching between min and max inputs), do nothing
-    if (e.currentTarget.contains(e.relatedTarget as Node)) {
-      return
-    }
-    const minRaw = weightInputMin.trim()
-    const maxRaw = weightInputMax.trim()
-    if (!minRaw && !maxRaw) {
-      handleCancelSpecifying()
-      return
-    }
-    handleApplySpecifiedWeight()
-  }
-
-  function handleMinKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      const raw = weightInputMin.trim()
-      const val = parseFloat(raw)
-      if (isNaN(val) || val <= 0) {
-        setInputError(text.invalidPositiveNumber)
-        return
-      }
-      setInputError(null)
-      if (!weightInputMax.trim()) {
-        setWeightInputMax(raw)
-      }
-      requestAnimationFrame(() => {
-        maxInputRef.current?.focus()
-        maxInputRef.current?.select()
-      })
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      handleCancelSpecifying()
-    }
-  }
-
-  function handleMaxKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      handleApplySpecifiedWeight()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      handleCancelSpecifying()
-    }
-  }
-
-  function handleCancelSpecifying() {
-    setSpecifying(false)
-    setInputError(null)
-    setWeightInputMin('')
-    setWeightInputMax('')
-    isCancellingRef.current = false
-  }
-
-  function handleClearRequirement() {
-    onRequirementChange?.(null)
-  }
 
   return (
     <div className="mobile-view-container">
@@ -215,7 +128,7 @@ export function MobileResultView({
 
       {/* Main Content */}
       <main className="mobile-view-content">
-        {recordPanel}
+        {!calculated && recordButton}
         {state.status === 'loading' ? (
           <div className="mobile-card mobile-loading-card">
             <LoaderCircle className="spin text-[color:var(--ui-controlMuted)]" size={26} aria-hidden="true" />
@@ -224,31 +137,21 @@ export function MobileResultView({
         ) : calculated && result && dimensions ? (
           <>
             {/* Hero Card: Prominent Weights */}
-            {!recordPanel && <section className="mobile-card mobile-weight-hero">
+            <section className="mobile-card mobile-weight-hero" aria-label={text.weightMode}>
               <div className="mobile-card-tag-row">
-                <span className="mobile-card-tag">
-                  {requirement ? text.specifiedTargetWeight : text.batWeight}
-                </span>
-                {requirement && (
-                  <button
-                    type="button"
-                    className="mobile-cancel-requirement-btn"
-                    onClick={handleClearRequirement}
-                    title={text.clearSpecifiedWeight}
-                    aria-label={text.clearSpecifiedWeight}
-                  >
-                    <X size={13} aria-hidden="true" />
-                    <span>{text.clearSpecifiedWeight}</span>
-                  </button>
-                )}
+                <span className="mobile-card-tag">{text.weightMode}</span>
+                {recordButton}
               </div>
+              <MobileWeightControls mode={calculationMode} changeMode={onCalculationModeChange}
+                trialOz={trialOz} changeTrial={onTrialOzChange} hasWood={hasWood} openWood={onMaterialOpen}
+                requirement={requirement} changeRequirement={onRequirementChange} />
 
               {/* Weight Grid */}
               <div className="mobile-weights-grid">
                 {/* Left: Bat Weight (Target or Estimated) */}
                 <div className="mobile-weight-block">
                   <span className="mobile-weight-label">
-                    {requirement ? text.batWeight : text.estimatedBatWeight}
+                    {target ? text.batWeight : text.estimatedBatWeight}
                   </span>
                   <div className="mobile-weight-val-wrap">
                     {batWeightFormatted ? (
@@ -262,8 +165,7 @@ export function MobileResultView({
                   </div>
                 </div>
 
-                {/* Right: Required Material Weight */}
-                <div className="mobile-weight-block">
+                {!stockMode && <div className="mobile-weight-block">
                   <span className="mobile-weight-label">{text.requiredMaterialWeight}</span>
                   <div className="mobile-weight-val-wrap">
                     {matWeightFormatted ? (
@@ -282,79 +184,10 @@ export function MobileResultView({
                       <small className="mobile-weight-sub">/ {matWeightFormatted.secondary} {text.weightUnit}</small>
                     )}
                   </div>
-                </div>
+                </div>}
               </div>
-
-              {/* Specify Weight Inline Box / Trigger */}
-              {!requirement && (
-                <div className="mobile-specify-wrap">
-                  {specifying ? (
-                    <div className="mobile-specify-box" onBlur={handleBoxBlur}>
-                      <div className="mobile-specify-inputs">
-                        <input
-                          ref={minInputRef}
-                          type="number"
-                          inputMode="decimal"
-                          step="any"
-                          placeholder={text.minimumWeight}
-                          value={weightInputMin}
-                          onChange={e => {
-                            setWeightInputMin(e.target.value)
-                            setInputError(null)
-                          }}
-                          onKeyDown={handleMinKeyDown}
-                          className="mobile-specify-input"
-                          autoFocus
-                        />
-                        <span className="text-[color:var(--ui-controlHint)] font-light">~</span>
-                        <input
-                          ref={maxInputRef}
-                          type="number"
-                          inputMode="decimal"
-                          step="any"
-                          placeholder={text.maximumWeight}
-                          value={weightInputMax}
-                          onChange={e => {
-                            setWeightInputMax(e.target.value)
-                            setInputError(null)
-                          }}
-                          onKeyDown={handleMaxKeyDown}
-                          className="mobile-specify-input"
-                        />
-                        <span className="mobile-specify-unit">{text.weightUnit}</span>
-                        <button
-                          type="button"
-                          className="mobile-specify-cancel-btn"
-                          onPointerDown={() => {
-                            isCancellingRef.current = true
-                          }}
-                          onClick={handleCancelSpecifying}
-                          title={text.cancel}
-                          aria-label={text.cancel}
-                        >
-                          <X size={15} aria-hidden="true" />
-                        </button>
-                      </div>
-                      <label className="cup-input">{text.cupAllowance}<input type="number" min="0" step="any" value={cup} onChange={e => setCup(e.target.value)} onKeyDown={handleMaxKeyDown} /></label>
-                      {inputError && <p className="text-xs text-[color:var(--ui-errorText)] mt-1">{inputError}</p>}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="mobile-specify-trigger"
-                      onClick={() => {
-                        setCup('0')
-                        setSpecifying(true)
-                        setInputError(null)
-                      }}
-                    >
-                      <Plus size={13} aria-hidden="true" />
-                      <span>{text.specifyBatWeight}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>}
+              {stockMode && notice && <p className="weight-input-error" role="status">{notice}</p>}
+            </section>
 
             {/* Geometry Dimensions Card */}
             <section className="mobile-card mobile-dimensions-card">

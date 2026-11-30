@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { materialForCalculation } from '../src/domain/material-profile'
+import { formatWeight } from '../src/lib/format'
 import { text } from '../src/i18n/zh-TW'
 import { createExcelReport } from '../src/reports/excel-report'
 import { buildPdfLayout } from '../src/reports/pdf-layout'
@@ -64,6 +65,21 @@ describe('cut result shared by desktop, mobile, weights and the trimmed mesh', (
       }
     } finally { geometry.dispose() }
   })
+})
+
+it('uses the entered stock weight in mobile stock mode even with a saved target or reference density', () => {
+  const raw = readFileSync(new URL('./fixtures/case-001.anc', import.meta.url), 'utf8')
+  const result = analyzeAnc(raw, { name: 'sample.anc', size: raw.length })
+  if (result.status !== 'calculated') throw new Error('Expected a calculated bat')
+  const material = { referenceDensity: 0.7, volumeCm3: 3500, weightG: 2267.96185, weightErrorPercent: 2 }
+  const entry = { id: 'bat', source: result.source, state: { status: 'result' as const, result } }
+  const renderStock = (weightG: number | null, lengthCm?: number) => renderToStaticMarkup(createElement(MobileResultView, {
+    entry, material: { ...material, weightG, lengthCm }, calculationMode: 'stock', requirement: { min: 850, max: 875 },
+    weightUnit: 'oz', lengthUnit: 'cm', onMaterialOpen() {}, onOpenLibrary() {},
+  })).match(/class="mobile-weight-val(?: [^"]*)?">([^<]*)/)?.[1]
+  expect(renderStock(material.weightG)).toBe(formatWeight(result.volumeCm3 * material.weightG / material.volumeCm3 * 1.02))
+  expect(renderStock(null)).toBe(text.missingValue)
+  expect(renderStock(material.weightG, 1)).toBe(text.missingValue)
 })
 
 it('keeps the target and explains undersized stock on both screens and in both report formats', () => {

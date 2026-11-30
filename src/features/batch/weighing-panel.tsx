@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MaterialProfile } from '../../domain/material-profile'
-import { emptyRows, prepareMeasurements, stages, type StageVolumes, type StockPosition, type WeighingRow } from '../../domain/weighing'
+import { emptyRows, prepareMeasurements, rawInputOz, stages, type StageVolumes, type StockPosition, type WeighingRow } from '../../domain/weighing'
 import { text } from '../../i18n/zh-TW'
-import { formatVolume } from '../../lib/format'
+import { formatCoordinate, formatVolume } from '../../lib/format'
 import { draftsForModel, type DraftMaterial, readDraft, readHistory, stageSubmission, recoverLegacyDraft, type Submission, withDraft, writeDraft, type HistoryItem } from '../../services/weighing-storage'
 import { Button } from '../../components/ui/button'
 import type { AnalysisEntry } from '../../services/analysis-state'
@@ -40,7 +40,7 @@ function History({ refresh, token, expire }: { refresh: number; token?: string; 
       {items.map(row => <li key={row.id}>
         <strong>{row.wood.name}</strong>
         <span>{row.wood.diameterCm} × {row.wood.lengthCm} {text.centimetreUnit} · {new Date(row.time).toLocaleDateString(text.locale)}</span>
-        <span>{text.rawWeight} {row.rawG} {text.weightUnit}</span>
+        <span>{text.rawWeight} {formatCoordinate(row.rawG)} {text.weightUnit}</span>
         {stages.map(stage => row[stage] && <span key={stage}>{stageText[stage]} · {row[stage].weightG} {text.weightUnit} · {formatVolume(row[stage].volumeCm3)} {text.volumeUnit}</span>)}
       </li>)}
     </ol> : <p>{text.noHistory}</p>}
@@ -135,14 +135,14 @@ function WeighingPanel({ wood, entry, width, position, loadFile, token, material
     finally { if (mounted.current) setBusy(false) }
   }
   return <section className="weigh-panel" aria-label={text.weighing}>
-    <h3>{text.weighing} · {wood.name}</h3>
+    <h3>{wood.name}</h3>
     {volumes && <dl className="weigh-volumes" aria-label={text.stageVolume}>{stages.map(stage => <div key={stage}>
       <dt>{stageText[stage]}</dt><dd>{volumes[stage] === null ? text.missingValue : formatVolume(volumes[stage]) + ' ' + text.volumeUnit}</dd>
     </div>)}</dl>}
     <fieldset disabled={!ready || busy || !!pending || legacyPending}>
       {rows.map((row, i) => <div className="weigh-row" key={i} role="group" aria-label={text.recordRow(i + 1)}>
         <strong>{text.recordRow(i + 1)}</strong>
-        <label>{text.rawWeight} ({text.weightUnit})<input type="number" min="0" step="any" inputMode="decimal" value={row.raw} onChange={e => edit(i, { raw: e.target.value })} /></label>
+        <label>{text.rawWeight} ({text.ounceUnit})<input type="number" min="0" step="any" inputMode="decimal" value={rawInputOz(row)} onChange={e => edit(i, { raw: e.target.value, rawUnit: 'oz' })} /></label>
         {stages.map(stage => <label key={stage}>{stage === 'whole' ? text.wholeMass : text.trimmedMass} ({text.weightUnit})
           <input type="number" min="0" step="any" inputMode="decimal" value={row[stage]} onChange={e => edit(i, { [stage]: e.target.value })} />
         </label>)}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { wholeStockPreview } from '../src/domain/machined-stock'
-import { defaultPosition, emptyRows, prepareMeasurements, weighingVolumes } from '../src/domain/weighing'
+import { defaultPosition, emptyRows, prepareMeasurements, rawInputOz, weighingVolumes } from '../src/domain/weighing'
 import { calculateMaterialWeight } from '../src/domain/weight'
 import { materialForCalculation, type MaterialProfile } from '../src/domain/material-profile'
 
@@ -72,6 +72,16 @@ describe('秤重階段', () => {
     ]})
     rows[1].whole = '-2'
     expect(prepareMeasurements(rows, volumes)).toEqual({error:'invalidPositiveNumber'})
+  })
+  it('keeps ounce input in drafts and saves gram values without display rounding', () => {
+    const row = { ...emptyRows()[0], raw: '80.1234', whole: '932.17' }
+    const volumes = { whole: 1500, trimmed: null }
+    expect(rawInputOz(row)).toBe('80.1234')
+    expect(prepareMeasurements([row], volumes).measurements?.[0].rawG).toBe(80.1234 * 28.349523125)
+    const old = { raw: '2231.73189', whole: '932.17', trimmed: '' }
+    expect(Number(rawInputOz(old))).toBeCloseTo(2231.73189 / 28.349523125, 10)
+    expect(prepareMeasurements([old], volumes).measurements?.[0].rawG).toBe(2231.73189)
+    expect(prepareMeasurements([{ ...row, raw: '1e308' }], volumes)).toEqual({ error: 'invalidPositiveNumber' })
   })
   it('widens the allowed finished upper weight in grams before insetting the raw stock interval', () => {
     const material = { ...materialForCalculation(wood), weightErrorPercent: 0, volumeCm3: 2000 }

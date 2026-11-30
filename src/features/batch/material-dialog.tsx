@@ -80,10 +80,11 @@ export function MaterialDialog({ selected, profiles, onDelete, onSelect, onApply
                 <div><dt>{text.trimmedAllowance}</dt><dd>{selected.trimmedAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
                 <div><dt>{text.selectionInset}</dt><dd>{selected.insetPercent ?? 3}%</dd></div>
               </dl>
-              <NumberField label={text.trialMaterialWeight} unit={text.weightUnit} value={trialInput} change={onTrialInput} optional />
-              {trialDensity !== null && <p className="effective-density">{text.densityInUse} {formatCoordinate(trialDensity)} {text.densityUnit}</p>}
-              {trialInput && trialDensity === null &&
-                <p role="alert" className="weight-input-error">{text.invalidPositiveNumber}</p>}
+              {!mobile && <>
+                <NumberField label={text.trialMaterialWeight} unit={text.weightUnit} value={trialInput} change={onTrialInput} optional />
+                {trialDensity !== null && <p className="effective-density">{text.densityInUse} {formatCoordinate(trialDensity)} {text.densityUnit}</p>}
+                {trialInput && trialDensity === null && <p role="alert" className="weight-input-error">{text.invalidPositiveNumber}</p>}
+              </>}
             </>}
             <BladeWidthSettings onSaved={onMachineSaved} position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
           </>}

@@ -5,8 +5,9 @@ import { useDialogBackdrop } from '../../hooks/use-dialog-backdrop'
 
 type SettingsTab = 'primary' | 'secondary'
 
-export function SettingsDialog({ title, onDismiss, children, secondaryPage }: {
+export function SettingsDialog({ title, onDismiss, children, secondaryPage, closeLabel = text.closeSettings }: {
   title: string
+  closeLabel?: string
   onDismiss: () => void
   children: ReactNode
   secondaryPage?: { primaryLabel: string; label: string; content: ReactNode }
@@ -44,7 +45,7 @@ export function SettingsDialog({ title, onDismiss, children, secondaryPage }: {
     <dialog ref={dialog} className={`material-dialog${secondaryPage ? ' mobile-settings-dialog' : ''}`} aria-labelledby={titleId} onClose={onDismiss} {...backdrop}>
       <header className="settings-heading">
         <h2 id={titleId} tabIndex={-1} autoFocus>{title}</h2>
-        <button type="button" className="settings-close" onClick={onDismiss} aria-label={text.closeSettings}>
+        <button type="button" className="settings-close" onClick={onDismiss} aria-label={closeLabel}>
           <X size={18} aria-hidden="true" />
         </button>
       </header>

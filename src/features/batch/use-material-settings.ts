@@ -1,3 +1,4 @@
+import { fromGrams, toGrams, type WeightUnit } from '../../domain/weight-unit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { positiveFinite } from '../../domain/weight'
 import { materialStorage, publicMaterialKey } from '../../config/weight'
@@ -228,13 +229,20 @@ export function useMaterialSettings(token: string | undefined, notify: (message:
   }
   const library = token ? data.state : catalog
   const selected = library.profiles.find(p => p.id === library.selectedId) ?? null
-  const [trial, setTrial] = useState<{ id: string; input: string } | null>(null)
-  const trialInput = selected && trial?.id === selected.id ? trial.input : ''
-  const parsed = Number(trialInput)
-  const trialWeightG = positiveFinite(parsed) ? parsed : null
+  const [trial, setTrial] = useState<{ id: string; input: string; unit: WeightUnit } | null>(null)
+  const current = selected && selected.id === trial?.id ? trial : null
+  const grams = current ? toGrams(Number(current.input), current.unit) : null
+  const trialWeightG = positiveFinite(grams) ? grams : null
   const material = useMemo(() => materialForCalculation(selected, trialWeightG), [selected, trialWeightG])
-  const setTrialInput = (input: string) => { if (selected) setTrial({ id: selected.id, input }) }
-  return { material, trialInput, setTrialInput, profiles: library.profiles, deleteProfile, selected, applyProfile, selectProfile, bases: data.state.bases,
+  function trialValue(unit: WeightUnit) {
+    if (!current) return ''
+    if (current.unit === unit) return current.input
+    return trialWeightG === null ? '' : String(fromGrams(trialWeightG, unit))
+  }
+  function setTrialInput(input: string, unit: WeightUnit = 'g') {
+    if (selected) setTrial({ id: selected.id, input, unit })
+  }
+  return { material, trialInput: trialValue('g'), trialOz: trialValue('oz'), setTrialInput, profiles: library.profiles, deleteProfile, selected, applyProfile, selectProfile, bases: data.state.bases,
     storageUnavailable: data.unavailable || catalogUnavailable, status, differences, emptyCloud, review, errorText,
     dismiss: () => setReview(false), retry: () => void sync('retry'), decide }
 }

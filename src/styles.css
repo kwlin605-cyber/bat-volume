@@ -208,10 +208,6 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .mobile-unit-toggle { border: 1px solid var(--color-line); background: var(--ui-unitSurface); color: var(--color-text); font-size: 11px; font-weight: 500; border-radius: 12px; padding: 4px 10px; cursor: pointer; }
 .mobile-unit-toggle:active { background: var(--ui-unitPressed); }
 
-/* Cancel Requirement Button */
-.mobile-cancel-requirement-btn { min-height: 44px; font-size: 11px; color: var(--ui-dangerText); background: var(--ui-dangerBackground); border: 1px solid var(--ui-dangerBorder); border-radius: 10px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.mobile-cancel-requirement-btn:active { background: var(--ui-dangerHover); }
-
 /* Weight Hero Card */
 .mobile-weights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .mobile-weight-block { display: flex; flex-direction: column; gap: 6px; }
@@ -220,17 +216,18 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .mobile-weight-val { font-size: 32px; font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .mobile-weight-sub { font-size: 13px; color: var(--ui-secondaryText); }
 
-/* Specify Weight Inline Trigger & Box */
-.mobile-specify-wrap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ui-segmentedBackground); }
-.mobile-specify-trigger { width: 100%; height: 44px; border: 1px dashed var(--ui-folderBorder); border-radius: 10px; padding: 0 14px; background: var(--color-surface); color: var(--ui-folderText); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
-.mobile-specify-trigger:active { border-color: var(--ui-mobileHeaderSurface); background: var(--ui-segmentedBackground); color: var(--ui-mobileInk); }
-.mobile-specify-box { background: var(--color-surface); border: 1px solid var(--ui-controlSoftBorder); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.mobile-specify-inputs { display: flex; align-items: center; gap: 8px; }
-.mobile-specify-input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--ui-inputBorder); border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; background: var(--color-white); color: var(--ui-mobileInk); }
-.mobile-specify-input:focus { border-color: var(--ui-mobileInk); }
-.mobile-specify-cancel-btn { height: 44px; width: 44px; border-radius: 8px; border: 1px solid var(--ui-mobileHeaderSurface); background: var(--ui-mobileInk); color: var(--ui-mobileHeaderText); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 0.15s, color 0.15s; }
-.mobile-specify-cancel-btn:active { background: var(--ui-mobileHeaderSurface); color: var(--color-white); }
-.mobile-specify-unit { font-size: 13px; color: var(--ui-folderIcon); font-weight: 500; padding: 0 2px; flex-shrink: 0; }
+.mobile-weight-controls { display: grid; gap: 12px; margin-bottom: 16px; }
+.mobile-weight-controls .unit-selector { margin: 0; border: 0; padding: 0; }
+.mobile-weight-controls .unit-selector legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mobile-weight-controls .unit-selector > div { margin: 0; }
+.mobile-weight-controls .unit-selector button, .mobile-weight-hero button { min-height: 44px; }
+.mobile-target-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mobile-weight-controls label { display: grid; gap: 4px; font-size: 13px; color: var(--ui-editorText); }
+.mobile-weight-controls input { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--ui-inputBorder); border-radius: 8px; background: var(--color-white); color: var(--ui-mobileInk); }
+.mobile-cup summary { padding: 12px 0; min-height: 44px; cursor: pointer; font-size: 13px; color: var(--ui-captionText); }
+.mobile-cup[open] { margin-bottom: 8px; }
+.mobile-weights-grid:has(> :only-child) { grid-template-columns: 1fr; }
+.mobile-weight-block { min-width: 0; overflow-wrap: anywhere; }
 
 /* Dimensions List */
 .mobile-dims-list { display: flex; flex-direction: column; margin: 0; }

@@ -15,10 +15,8 @@ import { googleSheet } from './config/google-sheet'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
 import { WeighingWorkspace } from './features/batch/weighing-panel'
-import { UnitSelector } from './features/batch/unit-selector'
 import { useWeighingSync } from './hooks/use-weighing-sync'
 import { useWeighingPreferences } from './hooks/use-weighing-preferences'
-import { displayFileName } from './lib/file-name'
 import type { AnalysisEntry } from './services/analysis-state'
 import { MaterialDialog } from './features/batch/material-dialog'
 import { DisplayUnitSettings } from './features/batch/display-unit-settings'
@@ -85,16 +83,10 @@ export default function App() {
   const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
   const weighing = useWeighingPreferences()
-  const recording = weighing.value.mode === 'record'
-  const modeSwitch = <UnitSelector label={text.weightMode} modes={['estimate', 'record'] as const}
-    value={weighing.value.mode} modeLabel={mode => mode === 'record' ? text.weighing : text.estimateMode}
-    onChange={mode => weighing.change({ mode })} />
   const hasFile = entries.length > 0
   const activeEntry = entries.at(-1) ?? null
-  const recordEntry = desktop ? entries.find(e => e.id === weighing.value.model) ?? activeEntry : activeEntry
   function recordPanel(entry: AnalysisEntry | null) {
-    if (!entry) return null
-    if (!session) return <Button variant="outline" onClick={login}>{text.syncLogin}</Button>
+    if (!entry || !session) return null
     if (entry.state.status !== 'result') return <p role="status">{entry.state.status === 'loading' ? text.loading : text[entry.state.reason]}</p>
     if (entry.state.result.status === 'undetermined' && !entry.state.result.profile && entry.state.result.code !== 'noProfile') {
       return <p role="status">{text.noStageVolume}</p>
@@ -200,14 +192,6 @@ export default function App() {
             onLengthUnitChange={selectLengthUnit}
             onMaterialOpen={() => setSettingsOpen(true)}
             settingsLabel={settingsLabel}
-            modeSwitch={modeSwitch}
-            onRecordSelect={model => weighing.change({ model })}
-            recordWorkspace={recording && <div className="record-workspace">
-              <label>{text.chooseRecordModel}<select value={recordEntry?.id ?? ''} onChange={e => weighing.change({ model: e.target.value })}>
-                {entries.map(e => <option key={e.id} value={e.id}>{displayFileName(e.source.name)}{e.origin?.kind === 'preset' ? ' · ' + e.origin.label : ''}</option>)}
-              </select></label>
-              {recordPanel(recordEntry)}
-            </div>}
             entries={entries}
             requirements={requirements}
             display={display}
@@ -221,7 +205,13 @@ export default function App() {
         ) : activeEntry ? (
           <MobileResultView
             massUnits={massUnits.units}
-            recordPanel={recording ? recordPanel(activeEntry) : null}
+            key={activeEntry.id}
+            recordPanel={recordPanel(activeEntry)}
+            calculationMode={weighing.value.mode}
+            onCalculationModeChange={mode => weighing.change({ mode })}
+            trialOz={woods.trialOz}
+            onTrialOzChange={input => woods.setTrialInput(input, 'oz')}
+            hasWood={!!selected}
             entry={activeEntry}
             material={material}
             weightUnit={weightUnit}
@@ -303,14 +293,14 @@ export default function App() {
           onApply={applyProfile}
           onDismiss={() => setSettingsOpen(false)}
           unitPreferences={!desktop ? (
-            <>{modeSwitch}<DisplayUnitSettings
+            <DisplayUnitSettings
               weightUnit={weightUnit}
               lengthUnit={lengthUnit}
               onWeightUnitChange={selectWeightUnit}
               onLengthUnitChange={selectLengthUnit}
               massUnits={massUnits.units}
               onMassUnitsChange={massUnits.applyUnits}
-            /></>
+            />
           ) : undefined}
         />
       )}

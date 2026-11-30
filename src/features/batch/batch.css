@@ -213,8 +213,7 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
   .material-optional summary { align-content: center; }
 }
 
-.record-workspace, .weigh-panel { min-width: 0; }
-.record-workspace { margin: 16px 0; max-width: 56rem; }
+.weigh-panel { min-width: 0; }
 .weigh-panel { padding: 16px; border: 1px solid var(--ui-materialDivider); border-radius: 12px; background: var(--color-white); }
 .weigh-panel h3 { font-size: 16px; margin: 0 0 12px; overflow-wrap: anywhere; }
 .weigh-volumes { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; font-size: 13px; }
@@ -223,11 +222,10 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .weigh-panel > fieldset { border: 0; padding: 0; min-width: 0; margin: 0; }
 .weigh-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; margin: 0 0 12px; }
 .weigh-row strong { font-size: 13px; align-self: center; }
-.weigh-row label, .cup-input, .record-workspace > label { display: grid; gap: 4px; font-size: 13px; color: var(--ui-editorText); }
-.weigh-row input, .cup-input input, .record-workspace select, .material-field select {
+.weigh-row label, .cup-input { display: grid; gap: 4px; font-size: 13px; color: var(--ui-editorText); }
+.weigh-row input, .cup-input input, .material-field select {
   min-width: 0; width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--ui-materialDivider); color: var(--ui-editorText); background: var(--color-white);
 }
-.record-workspace > label { margin: 0 0 10px; }
 .cup-input { margin-top: 6px; }
 .weigh-panel details { border-top: 1px solid var(--ui-materialDivider); margin-top: 12px; padding-top: 12px; }
 .weigh-panel summary { cursor: pointer; }
@@ -238,7 +236,6 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 @media (max-width: 1023px) {
   .weigh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 6px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--ui-materialDivider); }
   .weigh-row input { min-height: 44px; }
-  .mobile-specify-box .cup-input { color: var(--ui-mobileHeaderText); }
 }
 
 .wood-sync-controls {

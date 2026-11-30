@@ -55,7 +55,7 @@ export const text = {
   fixtureY: '木料起點 Y',
   bladeReference: '刀路 Y 對準刀片',
   bladeLeft: '左緣', bladeRight: '右緣', bladeCenter: '中心',
-  weighing: '秤重紀錄', estimateMode: '預估重量', weightMode: '重量模式',
+  weighing: '秤重紀錄', recordAction: '紀錄', closeWeighing: '關閉秤重紀錄', rawWeightMode: '原料重量', weightMode: '重量試算',
   wholeStage: '下機整支', trimmedStage: '粗磨切端後',
   saveMeasurements: '儲存紀錄',
   pairRequired: '請在同一列填入原料實重，以及至少一個階段的實重。',
