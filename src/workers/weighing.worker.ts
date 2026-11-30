@@ -1,10 +1,13 @@
 import { weighingVolumes, type StageVolumes, type StockPosition } from '../domain/weighing'
 import type { MaterialProfile } from '../domain/material-profile'
+import { wholeStockPreview, type WholeStockPreview } from '../domain/machined-stock'
 
-export interface WeighingRequest { file: File; wood: MaterialProfile; width: number; position: StockPosition }
+export interface WeighingRequest { preview?: boolean; file: File; wood: MaterialProfile; width: number; position: StockPosition }
 self.onmessage = async ({ data }: MessageEvent<WeighingRequest>) => {
-  let result: StageVolumes = { whole: null, trimmed: null }
-  try { result = weighingVolumes(await data.file.text(), data.wood, data.width, data.position) }
-  catch { /* Unusable geometry remains unknown for both stages. */ }
+  let result: StageVolumes | WholeStockPreview | null = data.preview ? null : { whole: null, trimmed: null }
+  try {
+    const calculate = data.preview ? wholeStockPreview : weighingVolumes
+    result = calculate(await data.file.text(), data.wood, data.width, data.position)
+  } catch { /* Failed geometry remains unavailable to the requesting view. */ }
   self.postMessage(result)
 }

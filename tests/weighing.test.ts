@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { wholeStockPreview } from '../src/domain/machined-stock'
 import { defaultPosition, emptyRows, prepareMeasurements, weighingVolumes } from '../src/domain/weighing'
 import { calculateMaterialWeight } from '../src/domain/weight'
 import { materialForCalculation, type MaterialProfile } from '../src/domain/material-profile'
@@ -14,6 +15,36 @@ describe('秤重階段', () => {
     const extra = weighingVolumes(sample, { ...wood, wholeAllowanceMm: .2, trimmedAllowanceMm: .1 }, 5, defaultPosition)
     expect(extra.whole).toBeCloseTo(1539.029500096037, 8)
     expect(extra.trimmed).toBeCloseTo(1270.9834902106957, 8)
+  })
+  it('draws both stock ends and increases only the uncut tail when 318-V2 stock is lengthened', () => {
+    const first = wholeStockPreview(sample, wood, 5, defaultPosition)!
+    const longer = wholeStockPreview(sample, {...wood,lengthCm:95}, 5, defaultPosition)!
+    expect(first.profile.range).toEqual({low:0,high:940})
+    expect(first.profile.points.at(-1)?.radius).toBe(35.5)
+    expect(first.cuts.low).toBeCloseTo(7.5, 9)
+    expect(first.rightUncutFrom).toBeGreaterThan(first.cuts.high!)
+    expect(first.rightUncutFrom).toBeCloseTo(882.5, 9)
+    expect(longer.cuts.low).toBe(first.cuts.low)
+    expect(longer.profile.range.high - longer.rightUncutFrom!).toBeCloseTo(10 + 940 - first.rightUncutFrom!, 10)
+  })
+  it('uses the last actual cut, including blade width and sloped retraction, and ignores travel above the stock', () => {
+    const program = 'G0 Y10 Z5\nM3\nG1 Y50\nG1 Y70 Z15\nG1 Y90 Z20'
+    const stock = {...wood, lengthCm:10,diameterCm:2}
+    const preview = wholeStockPreview(program, stock, 4, {fixtureY:2,reference:'left'})!
+    expect(preview.profile.range).toEqual({low:0,high:100})
+    expect(preview.rightUncutFrom).toBeCloseTo(62, 10)
+    const flush = wholeStockPreview(program, {...stock,lengthCm:5}, 4, defaultPosition)!
+    expect(flush.rightUncutFrom).toBe(flush.profile.range.high)
+  })
+  it('shows a full cylinder and the entire uncut length when the tool misses the stock', () => {
+    const stock = {...wood, lengthCm:10,diameterCm:2}
+    for (const path of ['G0 Y-30 Z5\nM3\nG1 Y-20', 'G0 Y10 Z20\nM3\nG1 Y50']) {
+      const view = wholeStockPreview(path, stock, 4, defaultPosition)!
+      expect(view.profile.range).toEqual({low:0,high:100})
+      expect(view.profile.points.every(p => p.radius === 10)).toBe(true)
+      expect(view.cuts.low).toBeUndefined()
+      expect(view.rightUncutFrom).toBe(0)
+    }
   })
   it('retains untouched stock across gaps and ignores feeds after spindle stop', () => {
     const anc = 'G0 Y10 Z10\nM3\nG1 Y20 Z10\nG0 Y40\nG1 Y50\nM5\nG1 Y80 Z1'

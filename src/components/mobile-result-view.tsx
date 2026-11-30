@@ -467,7 +467,7 @@ export function MobileResultView({
 
       {/* 3D Fullscreen Modal */}
       {show3d && calculated && result?.profile && (
-        <MobilePreviewDialog properties={properties} massUnits={massUnits} result={result} onClose={() => setShow3d(false)} />
+        <MobilePreviewDialog entryId={entry.id} properties={properties} massUnits={massUnits} result={result} onClose={() => setShow3d(false)} />
       )}
     </div>
   )

@@ -13,7 +13,8 @@ import { batPropertyDisplay } from '../lib/mass-property-display'
 
 const BatPreview = lazy(() => import('./bat-preview'))
 
-export function MobilePreviewDialog({ result, onClose, properties, massUnits = defaultMassPropertyUnits }: {
+export function MobilePreviewDialog({ entryId, result, onClose, properties, massUnits = defaultMassPropertyUnits }: {
+  entryId?: string
   result: Extract<AnalysisResult, { status: 'calculated' }>; onClose: () => void; properties?: BatProperties; massUnits?: MassPropertyUnits
 }) {
   const preview = usePreviewMode(true)
@@ -29,7 +30,7 @@ export function MobilePreviewDialog({ result, onClose, properties, massUnits = d
       <div className="mobile-3d-viewport">
         <PreviewBoundary>
           <Suspense fallback={<div className="preview-fallback"><LoaderCircle className="spin" size={20} />{text.previewLoading}</div>}>
-            <BatPreview result={result} mode={preview.mode} interactionHelp={text.orbitTouchHelp} />
+            <BatPreview entryId={entryId} result={result} mode={preview.mode} interactionHelp={text.orbitTouchHelp} />
           </Suspense>
         </PreviewBoundary>
       </div>

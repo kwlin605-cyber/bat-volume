@@ -29,6 +29,6 @@ export function ResultDialog({ entry, onDismiss, material = initialMaterialSetti
         <button type="button" className="icon-button" aria-label={text.closePreview} onClick={() => dialog.current?.close()}><X size={20} /></button>
       </div>
     </div>
-    <ResultView properties={calculateBatProperties(result, material, requirement)} massUnits={massUnits} state={entry.state} preview previewMode={preview.mode} />
+    <ResultView entryId={entry.id} properties={calculateBatProperties(result, material, requirement)} massUnits={massUnits} state={entry.state} preview previewMode={preview.mode} />
   </dialog>
 }

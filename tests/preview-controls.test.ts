@@ -341,6 +341,22 @@ describe('shared preview framing and mode transitions', () => {
     } finally { detach(); dispose() }
   })
 
+  it('fits the selected stock upon entry and keeps user zoom during subsequent frames', () => {
+    const anchor = new Vector3()
+    const { controls, camera, rotation, dispose } = setup(390, anchor)
+    const view = createPreviewView(controls, anchor, rotation.cancel)
+    const area = { width: 390, height: 390, hintTop: 348 }
+    const trimmed = { center: anchor.clone(), radius: 350 }
+    const stock = { center: new Vector3(20, 0, 0), radius: 500 }
+    try {
+      view.update(trimmed, 500, area, 0)
+      expect(view.update(stock, 500, area, 0, stock.radius, true)).toBe(true)
+      expect(camera.zoom).toBeCloseTo(348 * 0.96 / 1000)
+      expect(view.update(stock, 500, area, 0, stock.radius, true)).toBe(false)
+      expect(view.update(trimmed, 500, area, 0)).toBe(true)
+    } finally { dispose() }
+  })
+
   it.each(['pan', 'rotate'] as const)('resets immediately during pending %s motion and stays put afterward', action => {
     const anchor = new Vector3()
     const { surface, controls, camera, rotation, dispose } = setup(390, anchor)

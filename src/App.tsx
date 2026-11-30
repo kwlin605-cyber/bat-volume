@@ -4,6 +4,7 @@ import { Button } from './components/ui/button'
 import BatchResults from './features/batch/batch-results'
 import { useBatchSession } from './hooks/use-batch-session'
 import { FileActions } from './components/file-actions'
+import { PreviewStockContext } from './hooks/use-whole-stock-preview'
 import { useBladeWidth } from './hooks/use-blade-width'
 import { useDesktop } from './hooks/use-desktop'
 import { materialDensity } from './domain/weight'
@@ -160,6 +161,7 @@ export default function App() {
         }}
       />
 
+      <PreviewStockContext.Provider value={{ wood: selected, width: blade.widthMm, position: weighing.value.position, loadFile }}>
       <main className={`app-main ${hasFile ? 'with-result' : 'is-empty'} ${removing ? 'is-removing' : ''}`}>
         {restoring ? (
           <p className="session-restoring" role="status">
@@ -234,6 +236,7 @@ export default function App() {
           />
         ) : null}
       </main>
+      </PreviewStockContext.Provider>
 
       {session && delivery.storageError && <p className="session-storage-error" role="alert">
         {text.localWriteFailed} <button type="button" onClick={delivery.retry}>{text.syncRetry}</button>
