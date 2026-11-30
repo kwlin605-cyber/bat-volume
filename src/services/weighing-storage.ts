@@ -1,11 +1,14 @@
-import { emptyRows, type Measurement, type Stage, type WeighingRow, type WoodDimensions } from '../domain/weighing'
+import type { MaterialProfile } from '../domain/material-profile'
+import { emptyRows, type StockPosition, type Measurement, type Stage, type WeighingRow, type WoodDimensions } from '../domain/weighing'
 
 export interface Submission { id: string; time: number; wood: WoodDimensions; entries: Measurement[] }
-interface Draft { revision: string; rows: WeighingRow[]; submission?: Submission; legacyPending?: boolean }
+export interface DraftMaterial { wood: MaterialProfile; materialId: string; width: number; position: StockPosition }
+interface Draft { material?: DraftMaterial; revision: string; rows: WeighingRow[]; submission?: Submission; legacyPending?: boolean }
 interface StoredMeasurement { id: number; time: number; woodId: number; volumeId: number; stage: Stage; rawG: number; processedG: number }
 export interface HistoryItem extends Measurement { id: number; time: number; wood: WoodDimensions & { name: string } }
 interface LegacyRow { raw: string; processed: string; stage: Stage }
 interface StoredDraft {
+  material?: DraftMaterial
   revision: string
   rows: (WeighingRow | LegacyRow)[]
   submission?: Submission | { version: string }
@@ -16,7 +19,7 @@ function unpackDraft(stored?: StoredDraft): Draft {
     ? { raw: row.raw, whole: '', trimmed: '', [row.stage]: row.processed }
     : row)
   if (stored.submission && 'version' in stored.submission) return { revision: stored.revision, rows, legacyPending: true }
-  return { revision: stored.revision, rows, submission: stored.submission }
+  return { revision: stored.revision, rows, material: stored.material, submission: stored.submission }
 }
 
 // Reopening a panel in the same tab waits for edits from its previous instance.
@@ -59,6 +62,26 @@ export async function readDraft(key: string): Promise<Draft> {
   })
 }
 
+export async function draftsForModel(model: string): Promise<DraftMaterial[]> {
+  // A material refresh can unmount an input while its final keystroke is still queued.
+  await Promise.allSettled([...operations.values()])
+  const db = await database()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('drafts')
+    const range = tx.objectStore('drafts').openCursor()
+    const materials: DraftMaterial[] = []
+    range.onsuccess = () => {
+      const cursor = range.result
+      if (!cursor) return
+      const draft = unpackDraft(cursor.value)
+      if (draft.material && cursor.key === JSON.stringify([model, draft.material.wood.id]) &&
+          draft.rows.some(row => row.raw || row.whole || row.trimmed)) materials.push(draft.material)
+      cursor.continue()
+    }
+    tx.oncomplete = () => resolve(materials)
+    tx.onabort = () => reject(tx.error)
+  })
+}
 export async function pendingDraftKeys(): Promise<string[]> {
   const db = await database()
   return new Promise((resolve, reject) => {
@@ -95,10 +118,10 @@ async function changeDraft(key: string, revision: string, action: (draft: Draft)
     tx.onabort = () => reject(new Error(conflict ? 'draftConflict' : 'localWriteFailed'))
   })
 }
-export async function writeDraft(key: string, revision: string, rows: WeighingRow[]) {
+export async function writeDraft(key: string, revision: string, rows: WeighingRow[], material?: DraftMaterial) {
   const next = await changeDraft(key, revision, current => {
     if (current.submission || current.legacyPending) throw Error()
-    return { revision: crypto.randomUUID(), rows }
+    return { revision: crypto.randomUUID(), rows, material }
   })
   return next.revision
 }
@@ -106,7 +129,7 @@ export function stageSubmission(key: string, revision: string, rows: WeighingRow
   return changeDraft(key, revision, current => {
     if (current.legacyPending) throw Error()
     return current.submission ? current : {
-      revision: crypto.randomUUID(), rows, submission: { id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) * 1000, wood, entries },
+      revision: crypto.randomUUID(), rows, material: current.material, submission: { id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) * 1000, wood, entries },
     }
   })
 }

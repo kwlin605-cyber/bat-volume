@@ -42,6 +42,10 @@ export function materialForCalculation(profile: MaterialProfile | null, trialWei
   }
 }
 
+export function selectAvailableProfile(profiles: MaterialProfile[], preferred: string | null): MaterialLibrary {
+  return { profiles, selectedId: profiles.some(p => p.id === preferred) ? preferred : profiles[0]?.id ?? null }
+}
+
 export function saveProfile(library: MaterialLibrary, profile: MaterialProfile): MaterialLibrary {
   const exists = library.profiles.some(item => item.id === profile.id)
   const profiles = exists ? library.profiles.map(item => item.id === profile.id ? profile : item) : [...library.profiles, profile]

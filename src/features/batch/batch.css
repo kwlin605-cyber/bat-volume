@@ -197,6 +197,9 @@ body:has(.result-dialog[open], .material-dialog[open], .mobile-3d-overlay) { ove
 .wood-dimensions > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .wood-dimensions dt { color: var(--color-muted); }
 .wood-dimensions dd { margin: 0; font-variant-numeric: tabular-nums; }
+.wood-delete { margin-top: 12px; color: var(--ui-dangerText); min-height: 44px; }
+.wood-delete-confirm { overflow-wrap: anywhere; }
+.wood-delete-confirm .material-actions button { min-height: 44px; }
 .wood-detail > h3 + form { margin-top: 16px; }
 .wood-blade { border-top: 1px solid var(--ui-materialDivider); padding-top: 10px; }
 .mobile-settings-dialog .wood-workspace { display: block; }

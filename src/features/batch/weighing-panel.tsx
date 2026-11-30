@@ -3,7 +3,7 @@ import type { MaterialProfile } from '../../domain/material-profile'
 import { emptyRows, prepareMeasurements, stages, type StageVolumes, type StockPosition, type WeighingRow } from '../../domain/weighing'
 import { text } from '../../i18n/zh-TW'
 import { formatVolume } from '../../lib/format'
-import { readDraft, readHistory, stageSubmission, recoverLegacyDraft, type Submission, withDraft, writeDraft, type HistoryItem } from '../../services/weighing-storage'
+import { draftsForModel, type DraftMaterial, readDraft, readHistory, stageSubmission, recoverLegacyDraft, type Submission, withDraft, writeDraft, type HistoryItem } from '../../services/weighing-storage'
 import { Button } from '../../components/ui/button'
 import type { AnalysisEntry } from '../../services/analysis-state'
 
@@ -12,7 +12,7 @@ import type { WeighingFeedback } from '../../hooks/use-weighing-sync'
 import { SheetConnectionError } from '../../services/google-sheet'
 
 const stageText = { whole: text.wholeStage, trimmed: text.trimmedStage }
-type Props = { token?: string; materialId?: string; feedback: Record<string, WeighingFeedback>; retry: () => void; expire: () => void; login: () => void; wood: MaterialProfile; entry: AnalysisEntry; width: number; position: StockPosition; loadFile: (id: string) => Promise<File | null> }
+type Props = { token: string; materialId?: string; feedback: Record<string, WeighingFeedback>; retry: () => void; expire: () => void; wood: MaterialProfile; entry: AnalysisEntry; width: number; position: StockPosition; loadFile: (id: string) => Promise<File | null> }
 
 function History({ refresh, token, expire }: { refresh: number; token?: string; expire: () => void }) {
   const [open, setOpen] = useState(false)
@@ -48,7 +48,7 @@ function History({ refresh, token, expire }: { refresh: number; token?: string; 
   </details>
 }
 
-export function WeighingPanel({ wood, entry, width, position, loadFile, token, materialId, feedback, retry, expire, login }: Props) {
+function WeighingPanel({ wood, entry, width, position, loadFile, token, materialId, feedback, retry, expire }: Props) {
   const model = entry.origin?.kind === 'preset' ? entry.origin.id : entry.id
   const key = JSON.stringify([model, wood.id])
   const [rows, setRows] = useState(emptyRows)
@@ -57,7 +57,7 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, m
   const [legacyPending, setLegacyPending] = useState(false)
   const [pending, setPending] = useState<Submission>()
   const delivery = pending && feedback[key]?.id === pending.id ? feedback[key] : undefined
-  const sending = !!token && delivery?.status === 'sending'
+  const sending = delivery?.status === 'sending'
   const [message, setMessage] = useState('')
   const [storageError, setStorageError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -99,7 +99,7 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, m
     const next = rows.map((row, i) => i === index ? { ...row, ...patch } : row)
     setRows(next); setMessage('')
     void withDraft(key, async () => {
-      revision.current = await writeDraft(key, revision.current, next)
+      revision.current = await writeDraft(key, revision.current, next, { wood, materialId: materialId ?? wood.id, width, position })
       if (mounted.current) setStorageError('')
     }).catch(failure)
   }
@@ -118,7 +118,7 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, m
     return () => { active = false }
   }, [delivery, key])
   async function save() {
-    if (pending) { if (token) retry(); else login(); return }
+    if (pending) { retry(); return }
     if (!volumes || busy) return
     const result = prepareMeasurements(rows, volumes)
     if (!result.measurements) { setMessage(text[result.error]); return }
@@ -154,11 +154,47 @@ export function WeighingPanel({ wood, entry, width, position, loadFile, token, m
       }).catch(failure)
     }}>{text.restoreDraft}</button></p>}
     <Button type="button" disabled={!ready || busy || legacyPending || sending || (!pending && !volumes)} onClick={save}>{pending ? text.syncRetry : text.saveMeasurements}</Button>
-    {!token && <p>{text.recordNeedsLogin} <button type="button" onClick={login}>{text.syncLogin}</button></p>}
     <p role="status">{pending
       ? (sending ? text.syncLabels.checking : delivery?.status === 'failed' ? text.recordRetry : text.recordPending)
       : message}</p>
     {storageError && <p role="alert">{storageError}</p>}
-    {token && <><History refresh={refresh} token={token} expire={expire} /><History refresh={refresh} expire={expire} /></>}
+    <History refresh={refresh} token={token} expire={expire} />
+    <History refresh={refresh} expire={expire} />
   </section>
+}
+
+type WorkspaceProps = Omit<Props, 'wood'> & {
+  selected: MaterialProfile | null
+  profiles: readonly MaterialProfile[]
+  selectWood: () => void
+}
+
+export function WeighingWorkspace({ selected, profiles, selectWood, ...props }: WorkspaceProps) {
+  const model = props.entry.origin?.kind === 'preset' ? props.entry.origin.id : props.entry.id
+  const [drafts, setDrafts] = useState<DraftMaterial[]>([])
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    draftsForModel(model).then(items => {
+      if (active) { setDrafts(items); setFailed(false) }
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [model, profiles, props.feedback])
+  const removed = drafts.filter(d => !profiles.some(p => p.id === d.wood.id))
+  const draft = removed.find(d => d.wood.id === openId)
+  const wood = draft?.wood ?? selected
+  return <>
+    {removed.length > 0 && <div className="material-actions" role="group" aria-label={text.deletedWoodDraft}>
+      <span>{text.deletedWoodDraft}</span>
+      {removed.map(item => <Button type="button" variant="outline" key={item.wood.id} aria-pressed={draft === item}
+        onClick={() => setOpenId(item.wood.id)}>{item.wood.name} · {text.materialSize(item.wood.diameterCm, item.wood.lengthCm)}</Button>)}
+      {draft && <Button type="button" variant="ghost" onClick={() => setOpenId(null)}>{text.returnToCurrentWood}</Button>}
+    </div>}
+    {failed && <p role="alert">{text.localWriteFailed}</p>}
+    {wood ? <WeighingPanel {...props} key={wood.id} wood={wood} materialId={draft?.materialId ?? props.materialId}
+      width={draft?.width ?? props.width} position={draft?.position ?? props.position} /> :
+      <><Button variant="outline" onClick={selectWood}>{text.selectMaterialFirst}</Button>
+        <History refresh={0} token={props.token} expire={props.expire} /></>}
+  </>
 }

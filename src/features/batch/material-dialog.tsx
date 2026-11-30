@@ -12,6 +12,7 @@ import { SettingsDialog } from './settings-dialog'
 interface Props {
   selected: MaterialProfile | null
   profiles: readonly MaterialProfile[]
+  onDelete?: (profile: MaterialProfile) => Promise<string | undefined>
   onSelect: (id: string) => void
   onApply: (profile: MaterialProfile, original: MaterialProfile | null) => string | void
   onDismiss: () => void
@@ -28,7 +29,7 @@ interface Props {
   storageUnavailable?: boolean
 }
 
-export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismiss, bladeWidthMm,
+export function MaterialDialog({ selected, profiles, onDelete, onSelect, onApply, onDismiss, bladeWidthMm,
   onBladeWidthChange, unitPreferences, position, onPosition, onMachineSaved, trialDensity, trialInput, onTrialInput, syncControls, storageUnavailable }: Props) {
   const mobile = Boolean(unitPreferences)
   const [expanded, setExpanded] = useState(false)
@@ -52,7 +53,7 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
       secondaryPage={unitPreferences ? { primaryLabel: text.materialSettings, label: text.displayUnits, content: unitPreferences } : undefined}>
       <div className="wood-workspace" ref={workspace}>
         <div hidden={mobile && !!editor}>
-          <MaterialSelector profiles={profiles} selected={selected} mobile={mobile} expanded={expanded}
+          <MaterialSelector canEdit={!!onDelete} profiles={profiles} selected={selected} mobile={mobile} expanded={expanded}
             disabled={!!editor} toggleRef={toggle} onToggle={() => setExpanded(!expanded)}
             onSelect={id => { onSelect(id); setExpanded(false); toggle.current?.focus() }}
             onEdit={(profile, button) => { opener.current = button; setEditor({ profile }) }} />
@@ -61,7 +62,7 @@ export function MaterialDialog({ selected, profiles, onSelect, onApply, onDismis
           {editor ? <>
             <h3 ref={heading} tabIndex={-1}>{editor.profile ? text.editNamedMaterial(editor.profile.name) : text.newMaterial}</h3>
             {selected && <p className="wood-current">{text.currentMaterialName(selected.name)}</p>}
-            <MaterialSettingsForm profile={editor.profile} profiles={profiles} onDismiss={() => setEditor(null)}
+            <MaterialSettingsForm onDelete={onDelete} profile={editor.profile} profiles={profiles} onDismiss={() => setEditor(null)}
               onApply={profile => {
                 const error = onApply(profile, editor.profile)
                 if (error) return error

@@ -10,10 +10,11 @@ interface MaterialSettingsFormProps {
   profile: MaterialProfile | null
   profiles: readonly MaterialProfile[]
   onApply: (profile: MaterialProfile) => string | void
+  onDelete?: (profile: MaterialProfile) => Promise<string | undefined>
   onDismiss: () => void
 }
 
-export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: MaterialSettingsFormProps) {
+export function MaterialSettingsForm({ profile, profiles, onApply, onDelete, onDismiss }: MaterialSettingsFormProps) {
   const [name, setName] = useState(profile?.name ?? '')
   const [diameter, setDiameter] = useState(profile?.diameterCm.toString() ?? '')
   const [length, setLength] = useState(profile?.lengthCm.toString() ?? '')
@@ -26,6 +27,17 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
   const [trimmed, setTrimmed] = useState(String(profile?.trimmedAllowanceMm ?? 0))
   const [inset, setInset] = useState(String(profile?.insetPercent ?? 3))
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  async function remove() {
+    if (!profile || !onDelete || deleting) return
+    setDeleting(true)
+    try {
+      const issue = await onDelete(profile)
+      if (issue) setError(issue)
+      else onDismiss()
+    } finally { setDeleting(false) }
+  }
   const volume = cylinderVolumeCm3(Number(diameter), Number(length))
   const referenceDensity = density === '' ? null : Number(density)
 
@@ -47,6 +59,14 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
     if (issue) setError(issue)
   }
 
+  if (confirming && profile) return <section className="wood-delete-confirm">
+    <p>{text.confirmDeleteMaterial(profile.name)}</p>
+    {error && <p role="alert" className="weight-input-error">{error}</p>}
+    <div className="material-actions">
+      <Button type="button" variant="outline" autoFocus disabled={deleting} onClick={() => { setConfirming(false); setError('') }}>{text.cancel}</Button>
+      <Button type="button" disabled={deleting} onClick={remove}>{deleting ? text.deletingMaterial : text.confirmDelete}</Button>
+    </div>
+  </section>
   return <form onChange={() => setError('')} onSubmit={event => { event.preventDefault(); apply() }}>
     <label className="material-field"><span>{text.materialName}</span><div>
       <input value={name} onChange={event => setName(event.target.value)} />
@@ -63,5 +83,6 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDismiss }: 
     </details>
     {error && <p className="weight-input-error" role="alert">{error}</p>}
     <div className="material-actions"><Button type="button" variant="outline" onClick={onDismiss}>{text.cancel}</Button><Button type="submit">{profile ? text.saveMaterial : text.saveAndUseMaterial}</Button></div>
+    {profile && onDelete && <Button className="wood-delete" type="button" variant="ghost" onClick={() => { setConfirming(true); setError('') }}>{text.deleteMaterial}</Button>}
   </form>
 }

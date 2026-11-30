@@ -9,6 +9,7 @@ interface Props {
   selected: MaterialProfile | null
   mobile: boolean
   expanded: boolean
+  canEdit: boolean
   disabled: boolean
   toggleRef: RefObject<HTMLButtonElement | null>
   onToggle: () => void
@@ -16,9 +17,9 @@ interface Props {
   onEdit: (profile: MaterialProfile | null, opener: HTMLButtonElement) => void
 }
 
-export function MaterialSelector({ profiles, selected, mobile, expanded, disabled, toggleRef, onToggle, onSelect, onEdit }: Props) {
+export function MaterialSelector({ profiles, selected, mobile, expanded, canEdit, disabled, toggleRef, onToggle, onSelect, onEdit }: Props) {
   const listId = useId()
-  const add = <Button variant="outline" type="button" disabled={disabled} onClick={event => onEdit(null, event.currentTarget)}>
+  const add = canEdit && <Button variant="outline" type="button" disabled={disabled} onClick={event => onEdit(null, event.currentTarget)}>
     <Plus aria-hidden="true" />{selected ? text.newMaterial : text.firstMaterial}
   </Button>
   return <div className="wood-library">
@@ -28,14 +29,15 @@ export function MaterialSelector({ profiles, selected, mobile, expanded, disable
     </Button>}
     {!mobile && <div className="wood-library-heading"><h3>{text.materialLibrary}</h3>{add}</div>}
     <div id={listId} hidden={mobile && !!selected && !expanded}>
+      {!profiles.length && !canEdit && <p>{text.emptyPublicMaterials}</p>}
       {profiles.map(profile => <div className="wood-row" key={profile.id}>
         <Button type="button" variant="ghost" className="wood-choice" disabled={disabled}
           aria-pressed={profile.id === selected?.id} onClick={() => onSelect(profile.id)}>
           <span>{profile.name}<small>{text.materialSize(profile.diameterCm, profile.lengthCm)}</small></span>
           {profile.id === selected?.id && <Check aria-hidden="true" />}
         </Button>
-        <Button type="button" variant="outline" disabled={disabled} aria-label={text.editNamedMaterial(profile.name)}
-          onClick={event => onEdit(profile, event.currentTarget)}>{text.editMaterial}</Button>
+        {canEdit && <Button type="button" variant="outline" disabled={disabled} aria-label={text.editNamedMaterial(profile.name)}
+          onClick={event => onEdit(profile, event.currentTarget)}>{text.editMaterial}</Button>}
       </div>)}
       {mobile && add}
     </div>

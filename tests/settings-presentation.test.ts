@@ -6,7 +6,7 @@ import { MaterialSettingsForm } from '../src/features/batch/material-settings-fo
 import { DisplayUnitSettings } from '../src/features/batch/display-unit-settings'
 import { text } from '../src/i18n/zh-TW'
 
-const empty = { selected: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {}, onSelect() {}, trialDensity: null, trialInput: '', onTrialInput() {} }
+const empty = { async onDelete() { return undefined }, selected: null, profiles: [], bladeWidthMm: 5, onBladeWidthChange() {}, onApply() {}, onDismiss() {}, onSelect() {}, trialDensity: null, trialInput: '', onTrialInput() {} }
 const profile = { id: 'wood', name: '楓木', lengthCm: 90, diameterCm: 7, referenceDensity: null, weightG: null, weightErrorPercent: 0 }
 const mobileMarkup = () => renderToStaticMarkup(createElement(MaterialDialog, {
   ...empty, selected: profile, profiles: [profile],
@@ -58,6 +58,15 @@ describe('mobile settings presentation', () => {
     const mobile = mobileMarkup()
     const listId = mobile.match(/aria-expanded="false" aria-controls="([^"]+)"/)![1]
     expect(mobile).toContain(`id="${listId}" hidden=""`)
+  })
+
+  it.each([false, true])('lets visitors select a wood without editing it, mobile=%s', mobile => {
+    const markup = renderToStaticMarkup(createElement(MaterialDialog, {
+      ...empty, onDelete: undefined, profiles: [profile], selected: profile, unitPreferences: mobile ? 'units' : undefined,
+    }))
+    expect(markup).toContain(text.materialSize(7, 90))
+    expect(markup).not.toContain(text.editNamedMaterial(profile.name))
+    expect(markup).not.toContain(text.newMaterial)
   })
 
   it('opens on the material tab with correctly connected tab panels', () => {

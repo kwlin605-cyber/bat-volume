@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { materialStorage } from '../src/config/weight'
 import { editMaterial, reconcileMaterials, type CloudWood, type MaterialState } from '../src/domain/material-sync'
 import { readMaterialState, saveMaterialLibrary } from '../src/services/material-storage'
 
@@ -41,7 +42,7 @@ describe('木料同步', () => {
     expect(reconcileMaterials(state, [{ ...other, profile: { ...other.profile, lengthCm:100 } }]).differences).toEqual([])
   })
   it('drops older device weights from the current library and synchronization snapshots', () => {
-    const legacy = {version:4, library:{profiles:[{...maple,weightG:2000}],selectedId:'local'},
+    const legacy = {version:materialStorage.version, library:{profiles:[{...maple,weightG:2000}],selectedId:'local'},
       bases:{local:{ ...cloud, profile:{...cloud.profile,weightG:2000} }},ownerDevice:true}
     let raw = JSON.stringify(legacy)
     const store = {getItem: () => raw, setItem: (_key: string, value: string) => { raw = value }}
@@ -50,6 +51,14 @@ describe('木料同步', () => {
     expect(state.bases.local?.profile).not.toHaveProperty('weightG')
     expect(saveMaterialLibrary(store,state,legacy.bases,true)).toBe(true)
     expect(raw).not.toContain('weightG')
+  })
+  it('drops a deleted linked wood even with offline edits and selects the new same-name wood by its own ID', () => {
+    const dirty = editMaterial(synced, { ...maple, lengthCm: 100 }, true)
+    expect(reconcileMaterials(dirty, [])).toEqual({state:{profiles:[],bases:{},selectedId:null},differences:[],changes:[]})
+    const replacement = {...cloud, profile:{...cloud.profile, id:'replacement'}}
+    expect(reconcileMaterials(dirty, [replacement]).state).toEqual({
+      profiles:[replacement.profile], bases:{replacement}, selectedId:'replacement',
+    })
   })
   it('distinguishes consent to add a new wood from a previously unlinked local wood', () => {
     const wood = {...maple, name:'樺木', id:'birch'}

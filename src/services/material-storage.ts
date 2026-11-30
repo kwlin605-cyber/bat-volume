@@ -1,5 +1,5 @@
 import { validCloudWoods, type MaterialState } from '../domain/material-sync'
-import { materialStorage } from '../config/weight'
+import { materialStorage, publicMaterialKey } from '../config/weight'
 import { validMaterialProfile, type MaterialLibrary } from '../domain/material-profile'
 import type { SettingsStorage } from './settings-storage'
 
@@ -47,4 +47,10 @@ export function saveMaterialLibrary(storage: SettingsStorage, library: MaterialL
     storage.setItem(materialStorage.key, JSON.stringify({ version: materialStorage.version, ...(snapshots ? { bases: snapshots, ownerDevice } : {}), library: { profiles, selectedId: library.selectedId } }))
     return true
   } catch { return false }
+}
+
+export function readPublicLibrary(storage: SettingsStorage): MaterialLibrary {
+  const raw = storage.getItem(publicMaterialKey)
+  const library = raw && JSON.parse(raw)
+  return validLibrary(library) ? library : emptyLibrary()
 }

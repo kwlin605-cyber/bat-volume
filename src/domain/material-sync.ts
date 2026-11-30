@@ -1,4 +1,4 @@
-import { saveProfile, validMaterialProfile, type MaterialLibrary, type MaterialProfile } from './material-profile'
+import { saveProfile, selectAvailableProfile, validMaterialProfile, type MaterialLibrary, type MaterialProfile } from './material-profile'
 
 export const materialFields = ['name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'wholeAllowanceMm', 'trimmedAllowanceMm', 'insetPercent', 'referenceDensity'] as const
 export type MaterialField = typeof materialFields[number]
@@ -28,9 +28,10 @@ export function reconcileMaterials(current: MaterialState, cloud: CloudWood[]) {
   for (const local of current.profiles) {
     const base = bases[local.id]
     const remote = cloud.find(r => r.profile.id === (base?.profile.id ?? local.id))
-      ?? (!base ? cloud.find(r => !bound.has(r.profile.id) && !used.has(r.profile.id) && r.profile.name === local.name) : undefined)
+      ?? (base === undefined ? cloud.find(r => !bound.has(r.profile.id) && !used.has(r.profile.id) && r.profile.name === local.name) : undefined)
     if (remote) used.add(remote.profile.id)
     if (!remote) {
+      if (base) { delete bases[local.id]; continue }
       profiles.push(local)
       if (base === null) changes.push({ localId: local.id, profile: local, expected: null })
       else differences.push({ local, fields: [] })
@@ -51,7 +52,7 @@ export function reconcileMaterials(current: MaterialState, cloud: CloudWood[]) {
     profiles.push(remote.profile)
     bases[remote.profile.id] = remote
   }
-  return { state: { profiles, bases, selectedId: current.selectedId ?? profiles[0]?.id ?? null }, differences, changes }
+  return { state: { ...selectAvailableProfile(profiles, current.selectedId), bases }, differences, changes }
 }
 export function editMaterial(state: MaterialState, profile: MaterialProfile, ownerDevice: boolean): MaterialState {
   const next = saveProfile(state, profile)

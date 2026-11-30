@@ -115,6 +115,7 @@ describe('named cylinder profiles', () => {
     for (const version of [1, 2, 3, 999]) {
       expect(readMaterialLibrary(memory(JSON.stringify({ version, settings: material }))).library).toEqual(empty)
     }
+    expect(readMaterialLibrary(memory(JSON.stringify({ version: 4, library: first, ownerDevice: true }))).library).toEqual(empty)
     expect(readMaterialLibrary(memory()).library).toEqual(empty)
     expect(materialForCalculation(null).volumeCm3).toBeNull()
   })

@@ -13,7 +13,7 @@ import { SaveToast } from './components/save-toast'
 import { googleSheet } from './config/google-sheet'
 import { useWeightUnit } from './features/batch/use-weight-unit'
 import { useLengthUnit } from './features/batch/use-length-unit'
-import { WeighingPanel } from './features/batch/weighing-panel'
+import { WeighingWorkspace } from './features/batch/weighing-panel'
 import { UnitSelector } from './features/batch/unit-selector'
 import { useWeighingSync } from './hooks/use-weighing-sync'
 import { useWeighingPreferences } from './hooks/use-weighing-preferences'
@@ -74,7 +74,7 @@ export default function App() {
   const login = () => setSheetOpen(true)
   const syncControls = <div className="wood-sync-controls">
     <span role="status">{session && woods.status === 'ready' ? text.sheetConnected(googleSheet.expectedName) : text.syncLabels[woods.status]}</span>
-    {woods.errorText && (session || woods.ownerDevice) && <span className="weight-input-error">{woods.errorText}</span>}
+    {woods.errorText && <span className="weight-input-error">{woods.errorText}</span>}
     <div className="material-actions">
       {!session && <Button variant="outline" onClick={login}>{text.syncLogin}</Button>}
       {woods.status !== 'checking' && woods.status !== 'ready' &&
@@ -93,16 +93,15 @@ export default function App() {
   const recordEntry = desktop ? entries.find(e => e.id === weighing.value.model) ?? activeEntry : activeEntry
   function recordPanel(entry: AnalysisEntry | null) {
     if (!entry) return null
-    if (!session && !woods.ownerDevice) return <Button variant="outline" onClick={login}>{text.syncLogin}</Button>
-    if (!selected) return <Button variant="outline" onClick={() => setSettingsOpen(true)}>{text.selectMaterialFirst}</Button>
+    if (!session) return <Button variant="outline" onClick={login}>{text.syncLogin}</Button>
     if (entry.state.status !== 'result') return <p role="status">{entry.state.status === 'loading' ? text.loading : text[entry.state.reason]}</p>
     if (entry.state.result.status === 'undetermined' && !entry.state.result.profile && entry.state.result.code !== 'noProfile') {
       return <p role="status">{text.noStageVolume}</p>
     }
-    const base = woods.bases[selected.id]
-    return <WeighingPanel key={JSON.stringify([entry.id, selected.id])} wood={selected} entry={entry} width={blade.widthMm}
-      token={session?.token} materialId={base?.profile.id}
-      feedback={delivery.feedback} retry={delivery.retry} expire={expire} login={login} position={weighing.value.position} loadFile={loadFile} />
+    const base = selected && woods.bases[selected.id]
+    return <WeighingWorkspace key={entry.id} profiles={profiles} selected={selected} selectWood={() => setSettingsOpen(true)} entry={entry} width={blade.widthMm}
+      token={session.token} materialId={base?.profile.id}
+      feedback={delivery.feedback} retry={delivery.retry} expire={expire} position={weighing.value.position} loadFile={loadFile} />
   }
 
   const acceptFiles = (files: File[]) => {
@@ -284,7 +283,7 @@ export default function App() {
       )}
 
       {settingsOpen && (
-        <MaterialDialog
+        <MaterialDialog key={session ? "owner" : "guest"} onDelete={session ? woods.deleteProfile : undefined}
           selected={selected}
           profiles={profiles}
           syncControls={syncControls}
