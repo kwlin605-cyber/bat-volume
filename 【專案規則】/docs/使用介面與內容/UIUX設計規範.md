@@ -41,11 +41,11 @@
 
 目前各功能使用自己的彈窗或抽屜，桌面設定／預覽常用原生 `dialog`，沒有一個管理所有功能交易的通用 Modal。
 
-共用呈現只負責框體、控制與可操作狀態；材料驗證、批次提交、取消、檔案移除與報告取消仍由功能負責。設定框體由 [settings-dialog.tsx](../../../src/features/batch/settings-dialog.tsx) 處理標題焦點、關閉、遮罩及可選的第二頁內容；[material-settings-form.tsx](../../../src/features/batch/material-settings-form.tsx) 管理兩端共用的木料草稿與驗證；[display-unit-settings.tsx](../../../src/features/batch/display-unit-settings.tsx) 沿用既有單位控制與回呼，不另外保存材料或單位。跨手機／電腦寬度時保留同一份木料表單，避免版面切換丟失草稿。材料設定為草稿按套用，手機顯示單位、工具列的單位／分界控制與手機要求重量另有提交時機，見 [資料保存與設定](../功能、資料與契約/資料保存與設定.md)與[操作文件](手機與電腦操作.md)。
+共用呈現只負責框體、控制與可操作狀態；材料驗證、批次提交、取消、檔案移除與報告取消仍由功能負責。設定框體由 [settings-dialog.tsx](../../../src/features/batch/settings-dialog.tsx) 處理標題焦點、關閉、遮罩及可選的第二頁內容；[material-settings-form.tsx](../../../src/features/batch/material-settings-form.tsx) 管理兩端共用的木料草稿與驗證；[display-unit-settings.tsx](../../../src/features/batch/display-unit-settings.tsx) 沿用既有單位控制與回呼，不另外保存材料或單位。跨手機／電腦寬度時保留同一份木料表單，避免版面切換丟失草稿。材料設定為草稿按儲存，手機顯示單位、工具列的單位／分界控制與手機要求重量另有提交時機，見 [資料保存與設定](../功能、資料與契約/資料保存與設定.md)與[操作文件](手機與電腦操作.md)。
 
 一般設定取消不保存草稿；處理中避免重複送出，關閉會依功能取消尚未完成的報告或釋放適用資源。Esc、點外部及返回的適用契約見 [操作文件](手機與電腦操作.md)與[資料保存與設定](../功能、資料與契約/資料保存與設定.md)。
 
-使用原生 dialog 的桌面單支詳情、木料設定、桌面型號庫及報告預覽共用 [use-dialog-backdrop.ts](../../../src/hooks/use-dialog-backdrop.ts) 的外部手勢判斷：同一主要指標以左鍵／單指在視窗邊界外按下並放開，才由後續 click 關閉。從內容開始旋轉、拖曳或選取文字後移出框外放開，或從框外拖入內容，不關閉；框內留白、右鍵、多指及取消手勢也不視為點外部。[手機型號庫抽屜](../../../src/components/mobile-preset-drawer.tsx)依點擊遮罩本身判斷關閉。共用 hook 只處理原生彈窗的遮罩判斷，保留各功能既有的 onClose、取消與套用責任。
+使用原生 dialog 的桌面單支詳情、木料設定、手機秤重、桌面型號庫及報告預覽共用 [use-dialog-backdrop.ts](../../../src/hooks/use-dialog-backdrop.ts) 的外部手勢判斷：同一主要指標以左鍵／單指在視窗邊界外按下並放開，才由後續 click 關閉。從內容開始旋轉、拖曳或選取文字後移出框外放開，或從框外拖入內容，不關閉；框內留白、右鍵、多指及取消手勢也不視為點外部。[手機型號庫抽屜](../../../src/components/mobile-preset-drawer.tsx)依點擊遮罩本身判斷關閉。共用 hook 只處理原生彈窗的遮罩判斷，保留各功能既有的 onClose、取消與套用責任。
 
 3D 共用同一個 `BatPreview`、模式切換與幾何建立入口，各預覽視窗持有自己的當次模式，依版面把控制放在標題列。手機／電腦的資訊布局及操作提示由各自用途決定；效能調整前先量測瓶頸。
 
