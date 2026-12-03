@@ -25,6 +25,7 @@ export function RecordDialogButton({ model, children }: { model: string; childre
 type Props = {
   recordButton?: ReactNode
   stockResults?: ReactNode
+  showTrimmed: boolean
   mode: CalculationMode
   changeMode?: (mode: CalculationMode) => void
   trialOz: string
@@ -35,7 +36,7 @@ type Props = {
   changeRequirement?: (range: WeightRange | null) => void
 }
 
-export function MobileWeightControls({ stockResults, recordButton, mode, changeMode, trialOz, changeTrial, hasWood, openWood, requirement, changeRequirement }: Props) {
+export function MobileWeightControls({ stockResults, showTrimmed, recordButton, mode, changeMode, trialOz, changeTrial, hasWood, openWood, requirement, changeRequirement }: Props) {
   const [draft, setDraft] = useState<{ min: string; max: string; cup: string } | null>(null)
   const [error, setError] = useState('')
   const maxInput = useRef<HTMLInputElement>(null)
@@ -92,9 +93,12 @@ export function MobileWeightControls({ stockResults, recordButton, mode, changeM
         }}><X size={16} aria-hidden="true" /></Button>}
       </div>
       {error && <p role="alert" className="weight-input-error">{error}</p>}
-    </form> : hasWood ? <div className="stock-trial-line"><label>{text.rawWeightMode} ({text.ounceUnit})
-      <input type="number" step="any" inputMode="decimal" enterKeyHint="done" onKeyDown={finishRawWeight} value={trialOz} onChange={e => changeTrial?.(e.target.value)} />
-      {trialOz && !positiveFinite(Number(trialOz)) && <span role="alert" className="weight-input-error">{text.invalidPositiveNumber}</span>}
-    </label>{stockResults}</div> : <Button type="button" variant="outline" onClick={openWood}>{text.selectMaterialFirst}</Button>}
+    </form> : <div className={showTrimmed ? 'stock-trial-line' : 'stock-trial-line centered-stock-input'}>
+      {hasWood ? <label>{text.rawWeightMode} ({text.ounceUnit})
+        <input type="number" step="any" inputMode="decimal" enterKeyHint="done" onKeyDown={finishRawWeight} value={trialOz} onChange={e => changeTrial?.(e.target.value)} />
+        {trialOz && !positiveFinite(Number(trialOz)) && <span role="alert" className="weight-input-error">{text.invalidPositiveNumber}</span>}
+      </label> : <Button type="button" variant="outline" onClick={openWood}>{text.selectMaterialFirst}</Button>}
+      {stockResults}
+    </div>}
   </div>
 }

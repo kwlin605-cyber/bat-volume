@@ -83,6 +83,15 @@ export function MobileResultView({
   const batWeightFormatted = properties.weightG
     ? weightDisplay(properties.weightG.min, properties.weightG.max, 'g')
     : null
+  const batWeightBlock = <div className="mobile-weight-block">
+    <span className="mobile-weight-label">{target ? text.batWeight : text.estimatedBatWeight}</span>
+    <div className="mobile-weight-val-wrap">
+      {batWeightFormatted ? <>
+        <span className="mobile-weight-val">{batWeightFormatted.display}</span>
+        <small className="mobile-weight-sub">{text.weightUnit}</small>
+      </> : <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>}
+    </div>
+  </div>
 
   // Required material weight display
   const matWeightFormatted = materialCalc && materialCalc.kind === 'recommended'
@@ -143,28 +152,14 @@ export function MobileResultView({
       <main className="mobile-view-content">
         {canTrial ? (
           <section className="mobile-card mobile-weight-hero" aria-label={text.weightMode}>
-            <MobileWeightControls recordButton={recordButton} stockResults={stageResults} mode={calculationMode} changeMode={onCalculationModeChange}
+            <MobileWeightControls recordButton={recordButton} stockResults={<>{batWeightBlock}{stageResults}</>} showTrimmed={showTrimmed}
+              mode={calculationMode} changeMode={onCalculationModeChange}
               trialOz={trialOz} changeTrial={onTrialOzChange} hasWood={hasWood} openWood={onMaterialOpen}
               requirement={requirement} changeRequirement={onRequirementChange} />
 
             {/* Weight Grid */}
             {calculated && !stockMode && <div className="mobile-weights-grid">
-              {/* Left: Bat Weight (Target or Estimated) */}
-              <div className="mobile-weight-block">
-                <span className="mobile-weight-label">
-                  {target ? text.batWeight : text.estimatedBatWeight}
-                </span>
-                <div className="mobile-weight-val-wrap">
-                  {batWeightFormatted ? (
-                    <>
-                      <span className="mobile-weight-val">{batWeightFormatted.display}</span>
-                      <small className="mobile-weight-sub">{text.weightUnit}</small>
-                    </>
-                  ) : (
-                    <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
-                  )}
-                </div>
-              </div>
+              {batWeightBlock}
 
               <div className="mobile-weight-block">
                 <span className="mobile-weight-label">{text.requiredMaterialWeight}</span>

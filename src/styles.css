@@ -221,11 +221,14 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .weight-mode-line { justify-content: space-between; }
 .weight-target-actions .mobile-cup { flex: 1 1 auto; }
 .weight-target-actions .mobile-clear-target { width: 44px; height: 44px; padding: 0; color: var(--ui-clearTargetText); }
-.stock-trial-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); align-items: end; gap: 8px 12px; }
+.stock-trial-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px 16px; }
+.stock-trial-line > button { padding-inline: 6px; white-space: normal; }
+.centered-stock-input > :first-child { grid-column: 1 / -1; justify-self: center; width: clamp(8rem, calc(50% - 8px), 14rem); max-width: 100%; }
 .weigh-display-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .weigh-display-options label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .mobile-weight-controls .unit-selector { margin: 0; border: 0; padding: 0; }
 .weight-mode-line > .unit-selector:only-child { width: min(100%, 15rem); margin-inline: auto; }
+.weight-mode-line > .unit-selector:not(:only-child) { flex: 1; }
 .mobile-record-button { width: 64px; min-height: 44px; padding-inline: 0; }
 .mobile-weight-controls .unit-selector legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mobile-weight-controls .unit-selector > div { margin: 0; }

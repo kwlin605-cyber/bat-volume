@@ -79,10 +79,11 @@ it('uses the entered stock weight in mobile stock mode even with a saved target 
   }))
   const weights = (markup: string) => [...markup.matchAll(/class="mobile-weight-val(?: [^"]*)?">([^<]*)/g)].map(match => match[1])
   const expected = (volume: number) => formatWeight(volume * material.weightG / material.volumeCm3 * 1.02)
-  expect(weights(renderStock(material.weightG))).toEqual([expected(1500)])
-  expect(weights(renderStock(material.weightG, undefined, true))).toEqual([expected(1500), expected(1200)])
-  expect(weights(renderStock(null))).toEqual([text.missingValue])
-  expect(weights(renderStock(material.weightG, 1))).toEqual([text.missingValue])
+  const bat = expected(result.volumeCm3)
+  expect(weights(renderStock(material.weightG))).toEqual([bat, expected(1500)])
+  expect(weights(renderStock(material.weightG, undefined, true))).toEqual([bat, expected(1500), expected(1200)])
+  expect(weights(renderStock(null))).toEqual([text.missingValue, text.missingValue])
+  expect(weights(renderStock(material.weightG, 1))).toEqual([text.missingValue, text.missingValue])
 })
 
 it('keeps the target and explains undersized stock on both screens and in both report formats', () => {
