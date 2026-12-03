@@ -12,8 +12,9 @@ import { Button } from './ui/button'
 export function RecordDialogButton({ model, children }: { model: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return <>
-    <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <ClipboardList size={16} aria-hidden="true" />{text.recordAction}
+    <Button type="button" variant="outline" className="mobile-record-button" aria-label={text.recordAction}
+      title={text.recordAction} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <ClipboardList size={16} aria-hidden="true" />
     </Button>
     {open && <SettingsDialog title={text.weighing + ' · ' + model} closeLabel={text.closeWeighing} onDismiss={() => setOpen(false)}>
       {children}

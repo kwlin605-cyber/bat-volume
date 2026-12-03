@@ -225,6 +225,8 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .weigh-display-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .weigh-display-options label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .mobile-weight-controls .unit-selector { margin: 0; border: 0; padding: 0; }
+.weight-mode-line > .unit-selector:only-child { width: min(100%, 15rem); margin-inline: auto; }
+.mobile-record-button { width: 64px; min-height: 44px; padding-inline: 0; }
 .mobile-weight-controls .unit-selector legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mobile-weight-controls .unit-selector > div { margin: 0; }
 .mobile-weight-controls .unit-selector button, .mobile-weight-hero button { min-height: 44px; }
