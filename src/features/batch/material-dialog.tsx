@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ProcessingSettings } from '../../domain/processing-settings'
 import type { StockPosition } from '../../domain/weighing'
 import type { MaterialProfile } from '../../domain/material-profile'
 import { text } from '../../i18n/zh-TW'
@@ -20,7 +21,9 @@ interface Props {
   onBladeWidthChange: (width: number) => boolean | void
   unitPreferences?: ReactNode
   position?: StockPosition
-  onPosition?: (value: StockPosition) => boolean | void
+  showTrimmed?: boolean
+  processing?: ProcessingSettings
+  onPosition?: (value: StockPosition, processing: ProcessingSettings) => boolean | void
   trialDensity: number | null
   trialInput: string
   onTrialInput: (value: string) => void
@@ -30,7 +33,7 @@ interface Props {
 }
 
 export function MaterialDialog({ selected, profiles, onDelete, onSelect, onApply, onDismiss, bladeWidthMm,
-  onBladeWidthChange, unitPreferences, position, onPosition, onMachineSaved, trialDensity, trialInput, onTrialInput, syncControls, storageUnavailable }: Props) {
+  onBladeWidthChange, unitPreferences, position, onPosition, processing, showTrimmed, onMachineSaved, trialDensity, trialInput, onTrialInput, syncControls, storageUnavailable }: Props) {
   const mobile = Boolean(unitPreferences)
   const [expanded, setExpanded] = useState(false)
   const [editor, setEditor] = useState<{ profile: MaterialProfile | null } | null>(null)
@@ -50,7 +53,7 @@ export function MaterialDialog({ selected, profiles, onDelete, onSelect, onApply
   const showDetail = !mobile || !expanded
   return (
     <SettingsDialog title={mobile ? text.settings : text.materialSettings} onDismiss={onDismiss}
-      secondaryPage={unitPreferences ? { primaryLabel: text.materialSettings, label: text.displayUnits, content: unitPreferences } : undefined}>
+      secondaryPage={unitPreferences ? { primaryLabel: text.materialSettings, label: text.mobileDisplaySettings, content: unitPreferences } : undefined}>
       <div className="wood-workspace" ref={workspace}>
         <div hidden={mobile && !!editor}>
           <MaterialSelector canEdit={!!onDelete} profiles={profiles} selected={selected} mobile={mobile} expanded={expanded}
@@ -76,17 +79,14 @@ export function MaterialDialog({ selected, profiles, onDelete, onSelect, onApply
                 <div><dt>{text.stockDiameter}</dt><dd>{selected.diameterCm} {text.centimetreUnit}</dd></div>
                 <div><dt>{text.stockLength}</dt><dd>{selected.lengthCm} {text.centimetreUnit}</dd></div>
                 <div><dt>{text.measuredWeightError}</dt><dd>{formatCorrectionPercent(selected.weightErrorPercent)}{text.percentUnit}</dd></div>
-                <div><dt>{text.wholeAllowance}</dt><dd>{selected.wholeAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
-                <div><dt>{text.trimmedAllowance}</dt><dd>{selected.trimmedAllowanceMm ?? 0} {text.millimetreUnit}</dd></div>
-                <div><dt>{text.selectionInset}</dt><dd>{selected.insetPercent ?? 3}%</dd></div>
               </dl>
               {!mobile && <>
-                <NumberField label={text.trialMaterialWeight} unit={text.weightUnit} value={trialInput} change={onTrialInput} optional />
+                <NumberField finishOnEnter label={text.trialMaterialWeight} unit={text.ounceUnit} value={trialInput} change={onTrialInput} optional />
                 {trialDensity !== null && <p className="effective-density">{text.densityInUse} {formatCoordinate(trialDensity)} {text.densityUnit}</p>}
                 {trialInput && trialDensity === null && <p role="alert" className="weight-input-error">{text.invalidPositiveNumber}</p>}
               </>}
             </>}
-            <BladeWidthSettings onSaved={onMachineSaved} position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
+            <BladeWidthSettings showTrimmed={showTrimmed} processing={processing} onSaved={onMachineSaved} position={position} onPosition={onPosition} width={bladeWidthMm} onApply={onBladeWidthChange} />
           </>}
         </div>
       </div>

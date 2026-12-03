@@ -73,13 +73,16 @@ it('uses the entered stock weight in mobile stock mode even with a saved target 
   if (result.status !== 'calculated') throw new Error('Expected a calculated bat')
   const material = { referenceDensity: 0.7, volumeCm3: 3500, weightG: 2267.96185, weightErrorPercent: 2 }
   const entry = { id: 'bat', source: result.source, state: { status: 'result' as const, result } }
-  const renderStock = (weightG: number | null, lengthCm?: number) => renderToStaticMarkup(createElement(MobileResultView, {
-    entry, material: { ...material, weightG, lengthCm }, calculationMode: 'stock', requirement: { min: 850, max: 875 },
+  const renderStock = (weightG: number | null, lengthCm?: number, showTrimmed = false) => renderToStaticMarkup(createElement(MobileResultView, {
+    entry, showTrimmed, material: { ...material, weightG, lengthCm }, calculationMode: 'stock', stageVolumes: { whole: 1500, trimmed: 1200 }, requirement: { min: 850, max: 875 },
     weightUnit: 'oz', lengthUnit: 'cm', onMaterialOpen() {}, onOpenLibrary() {},
-  })).match(/class="mobile-weight-val(?: [^"]*)?">([^<]*)/)?.[1]
-  expect(renderStock(material.weightG)).toBe(formatWeight(result.volumeCm3 * material.weightG / material.volumeCm3 * 1.02))
-  expect(renderStock(null)).toBe(text.missingValue)
-  expect(renderStock(material.weightG, 1)).toBe(text.missingValue)
+  }))
+  const weights = (markup: string) => [...markup.matchAll(/class="mobile-weight-val(?: [^"]*)?">([^<]*)/g)].map(match => match[1])
+  const expected = (volume: number) => formatWeight(volume * material.weightG / material.volumeCm3 * 1.02)
+  expect(weights(renderStock(material.weightG))).toEqual([expected(1500)])
+  expect(weights(renderStock(material.weightG, undefined, true))).toEqual([expected(1500), expected(1200)])
+  expect(weights(renderStock(null))).toEqual([text.missingValue])
+  expect(weights(renderStock(material.weightG, 1))).toEqual([text.missingValue])
 })
 
 it('keeps the target and explains undersized stock on both screens and in both report formats', () => {

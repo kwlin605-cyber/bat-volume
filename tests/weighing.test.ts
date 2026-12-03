@@ -12,7 +12,7 @@ describe('秤重階段', () => {
     const base = weighingVolumes(sample, wood, 5, defaultPosition)
     expect(base.whole).toBeCloseTo(1516.6085822828743, 8)
     expect(base.trimmed).toBeCloseTo(1260.150556493297, 8)
-    const extra = weighingVolumes(sample, { ...wood, wholeAllowanceMm: .2, trimmedAllowanceMm: .1 }, 5, defaultPosition)
+    const extra = weighingVolumes(sample, wood, 5, defaultPosition, { wholeAllowanceMm: .2, trimmedAllowanceMm: .1, insetPercent: 3 })
     expect(extra.whole).toBeCloseTo(1539.029500096037, 8)
     expect(extra.trimmed).toBeCloseTo(1270.9834902106957, 8)
   })
@@ -73,6 +73,18 @@ describe('秤重階段', () => {
     rows[1].whole = '-2'
     expect(prepareMeasurements(rows, volumes)).toEqual({error:'invalidPositiveNumber'})
   })
+  it('holds a stick with hidden trimmed weight until both of its stages can be sent together', () => {
+    const rows = emptyRows()
+    rows[0] = { raw: '1900', whole: '900', trimmed: '800' }
+    rows[1] = { raw: '2000', whole: '920', trimmed: '' }
+    const volumes = { whole: 1500, trimmed: 1200 }
+    expect(prepareMeasurements(rows, volumes, false).measurements).toEqual([
+      { rawG: 2000, whole: { weightG: 920, volumeCm3: 1500 }, trimmed: null },
+    ])
+    expect(prepareMeasurements([rows[0]], volumes, false)).toEqual({ error: 'hiddenDraftRows' })
+    expect(prepareMeasurements([rows[0]], volumes, true).measurements?.[0].trimmed).toEqual({ weightG: 800, volumeCm3: 1200 })
+  })
+
   it('keeps ounce input in drafts and saves gram values without display rounding', () => {
     const row = { ...emptyRows()[0], raw: '80.1234', whole: '932.17' }
     const volumes = { whole: 1500, trimmed: null }

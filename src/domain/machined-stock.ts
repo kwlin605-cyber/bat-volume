@@ -1,3 +1,4 @@
+import { defaultProcessing } from './processing-settings'
 import { calibration, ruleParameters } from '../config/analysis'
 import { parseAnc } from './anc/parser'
 import { extractProfile } from './anc/profile'
@@ -44,7 +45,7 @@ export interface WholeStockPreview {
   rightUncutFrom: number
 }
 
-export function wholeStockPreview(anc: string, wood: MaterialProfile, width: number, position: StockPosition): WholeStockPreview | null {
+export function wholeStockPreview(anc: string, wood: MaterialProfile, width: number, position: StockPosition, settings = defaultProcessing): WholeStockPreview | null {
   const setup = stockSetup(anc, wood, width, position)
   if (!setup) return null
   if (setup.range.low > setup.range.high) {
@@ -53,7 +54,7 @@ export function wholeStockPreview(anc: string, wood: MaterialProfile, width: num
     return { profile, radius, cuts: {}, rightUncutFrom: low }
   }
   if (setup.range.low === setup.range.high) return null
-  const profile = setup.surface(wood.wholeAllowanceMm ?? 0)
+  const profile = setup.surface(settings.wholeAllowanceMm)
   const decision = stockCuts(profile, setup.range)
   // Follow the exact boundary out to the last transition back to the stock radius.
   // Air travel beyond the wood, including a sloped retract, adds no machined length.

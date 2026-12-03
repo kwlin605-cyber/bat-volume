@@ -69,10 +69,17 @@ describe('mobile settings presentation', () => {
     expect(markup).not.toContain(text.newMaterial)
   })
 
+  it.each([false, true])('shows the shared trimmed allowance only when enabled (%s)', showTrimmed => {
+    const markup = renderToStaticMarkup(createElement(MaterialDialog, { ...empty, onPosition() {}, showTrimmed }))
+    expect(markup.includes(text.trimmedAllowance)).toBe(showTrimmed)
+    expect(markup).toContain(text.wholeAllowance)
+    expect(markup).toContain(text.selectionInset)
+  })
+
   it('opens on the material tab with correctly connected tab panels', () => {
     const markup = mobileMarkup()
     const tabs = [...markup.matchAll(/<button\b[^>]*role="tab"[^>]*>([^<]+)<\/button>/g)]
-    expect(tabs.map(match => match[1])).toEqual([text.materialSettings, text.displayUnits])
+    expect(tabs.map(match => match[1])).toEqual([text.materialSettings, text.mobileDisplaySettings])
     expect(tabs[0][0]).toContain('aria-selected="true"')
     expect(tabs[0][0]).toContain('tabindex="0"')
     expect(tabs[1][0]).toContain('aria-selected="false"')
@@ -92,7 +99,7 @@ describe('mobile settings presentation', () => {
     expect(form).toContain(text.stockLength)
     expect(form).toContain(text.measuredWeightError)
     expect(form).toContain(text.referenceDensity)
-    expect(form).not.toContain(text.bladeWidth)
+    for (const shared of [text.bladeWidth, text.selectionInset, text.wholeAllowance, text.trimmedAllowance]) expect(form).not.toContain(shared)
     expect(markup).toContain(text.bladeWidth)
     expect(form).toContain(text.saveMaterial)
     expect(form).not.toContain('unit-selector')

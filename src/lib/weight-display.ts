@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { fromGrams, type WeightDisplayMode, type WeightUnit } from '../domain/weight-unit'
 import { text } from '../i18n/zh-TW'
 
@@ -20,3 +21,10 @@ export function weightDisplay(grams: number, maximum: number | undefined, mode: 
 }
 /** Editable text may be concise; unchanged inputs reuse the original gram value. */
 export const editableWeight = (grams: number, unit: WeightUnit) => unit === 'g' ? String(grams) : String(Number(fromGrams(grams, unit).toFixed(6)))
+
+export function finishRawWeight(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+  event.preventDefault()
+  const input = event.currentTarget
+  if (!input.validity.badInput && (!input.value || Number(input.value) > 0)) input.blur()
+}

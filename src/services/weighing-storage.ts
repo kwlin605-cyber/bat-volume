@@ -1,13 +1,15 @@
+import type { ProcessingSettings } from '../domain/processing-settings'
 import type { MaterialProfile } from '../domain/material-profile'
 import { emptyRows, type StockPosition, type Measurement, type Stage, type WeighingRow, type WoodDimensions } from '../domain/weighing'
 
 export interface Submission { id: string; time: number; wood: WoodDimensions; entries: Measurement[] }
-export interface DraftMaterial { wood: MaterialProfile; materialId: string; width: number; position: StockPosition }
-interface Draft { material?: DraftMaterial; revision: string; rows: WeighingRow[]; submission?: Submission; legacyPending?: boolean }
+export interface DraftMaterial { wood: MaterialProfile; materialId: string; width: number; position: StockPosition; processing?: ProcessingSettings }
+interface Draft { keepHiddenRows?: boolean; material?: DraftMaterial; revision: string; rows: WeighingRow[]; submission?: Submission; legacyPending?: boolean }
 interface StoredMeasurement { id: number; time: number; woodId: number; volumeId: number; stage: Stage; rawG: number; processedG: number }
 export interface HistoryItem extends Measurement { id: number; time: number; wood: WoodDimensions & { name: string } }
 interface LegacyRow { raw: string; processed: string; stage: Stage }
 interface StoredDraft {
+  keepHiddenRows?: boolean
   material?: DraftMaterial
   revision: string
   rows: (WeighingRow | LegacyRow)[]
@@ -19,7 +21,7 @@ function unpackDraft(stored?: StoredDraft): Draft {
     ? { raw: row.raw, whole: '', trimmed: '', [row.stage]: row.processed }
     : row)
   if (stored.submission && 'version' in stored.submission) return { revision: stored.revision, rows, legacyPending: true }
-  return { revision: stored.revision, rows, material: stored.material, submission: stored.submission }
+  return { revision: stored.revision, rows, keepHiddenRows: stored.keepHiddenRows, material: stored.material, submission: stored.submission }
 }
 
 // Reopening a panel in the same tab waits for edits from its previous instance.
@@ -74,7 +76,7 @@ export async function draftsForModel(model: string): Promise<DraftMaterial[]> {
       const cursor = range.result
       if (!cursor) return
       const draft = unpackDraft(cursor.value)
-      if (draft.material && cursor.key === JSON.stringify([model, draft.material.wood.id]) &&
+      if (draft.material && (cursor.key === JSON.stringify([model, draft.material.materialId]) || cursor.key === JSON.stringify([model, draft.material.wood.id])) &&
           draft.rows.some(row => row.raw || row.whole || row.trimmed)) materials.push(draft.material)
       cursor.continue()
     }
@@ -125,11 +127,11 @@ export async function writeDraft(key: string, revision: string, rows: WeighingRo
   })
   return next.revision
 }
-export function stageSubmission(key: string, revision: string, rows: WeighingRow[], wood: WoodDimensions, entries: Measurement[]) {
+export function stageSubmission(key: string, revision: string, rows: WeighingRow[], wood: WoodDimensions, entries: Measurement[], showTrimmed = true) {
   return changeDraft(key, revision, current => {
     if (current.legacyPending) throw Error()
     return current.submission ? current : {
-      revision: crypto.randomUUID(), rows, material: current.material, submission: { id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) * 1000, wood, entries },
+      revision: crypto.randomUUID(), rows, material: current.material, keepHiddenRows: !showTrimmed, submission: { id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) * 1000, wood, entries },
     }
   })
 }
@@ -142,7 +144,9 @@ export function recoverLegacyDraft(key: string, revision: string) {
 export function confirmSubmission(key: string, revision: string, id: string) {
   return changeDraft(key, revision, current => {
     if (current.submission?.id !== id) throw Error()
-    return { revision: crypto.randomUUID(), rows: emptyRows() }
+    const cleared = emptyRows()
+    const rows = current.keepHiddenRows ? current.rows.map((row, i) => row.trimmed ? row : cleared[i]) : cleared
+    return { revision: crypto.randomUUID(), rows, material: current.material }
   })
 }
 

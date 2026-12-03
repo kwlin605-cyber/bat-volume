@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, X } from 'lucide-react'
+import { finishRawWeight } from '../lib/weight-display'
 import { positiveFinite, type WeightRange } from '../domain/weight'
 import { parseRequirement } from '../features/batch/weight-input'
 import { SettingsDialog } from '../features/batch/settings-dialog'
@@ -21,6 +22,8 @@ export function RecordDialogButton({ model, children }: { model: string; childre
 }
 
 type Props = {
+  recordButton?: ReactNode
+  stockResults?: ReactNode
   mode: CalculationMode
   changeMode?: (mode: CalculationMode) => void
   trialOz: string
@@ -31,7 +34,7 @@ type Props = {
   changeRequirement?: (range: WeightRange | null) => void
 }
 
-export function MobileWeightControls({ mode, changeMode, trialOz, changeTrial, hasWood, openWood, requirement, changeRequirement }: Props) {
+export function MobileWeightControls({ stockResults, recordButton, mode, changeMode, trialOz, changeTrial, hasWood, openWood, requirement, changeRequirement }: Props) {
   const [draft, setDraft] = useState<{ min: string; max: string; cup: string } | null>(null)
   const [error, setError] = useState('')
   const maxInput = useRef<HTMLInputElement>(null)
@@ -55,9 +58,9 @@ export function MobileWeightControls({ mode, changeMode, trialOz, changeTrial, h
     setError('')
   }
   return <div className="mobile-weight-controls">
-    <UnitSelector label={text.weightMode} modes={['target', 'stock'] as const} value={mode}
+    <div className="weight-mode-line"><UnitSelector label={text.weightMode} modes={['target', 'stock'] as const} value={mode}
       modeLabel={value => value === 'target' ? text.specifyBatWeight : text.rawWeightMode}
-      onChange={value => changeMode?.(value)} />
+      onChange={value => changeMode?.(value)} />{recordButton}</div>
     {mode === 'target' ? <form onSubmit={event => { event.preventDefault(); apply() }}
       onKeyDown={event => {
         if (event.key === 'Escape') { setDraft(null); setError('') }
@@ -75,19 +78,22 @@ export function MobileWeightControls({ mode, changeMode, trialOz, changeTrial, h
             }} />
         </label>)}
       </div>
-      <details className="mobile-cup"><summary>{text.cupAllowance} · {values.cup || '0'}</summary>
-        <input aria-label={text.cupAllowance} type="number" step="any" inputMode="decimal" value={values.cup} onChange={e => edit('cup', e.target.value)} />
-      </details>
-      {error && <p role="alert" className="weight-input-error">{error}</p>}
-      {(draft || requirement) && <div className="material-actions">
+      <div className="weight-target-actions">
+        <details className="mobile-cup" onToggle={event => {
+          if (event.currentTarget.open) event.currentTarget.querySelector('input')?.focus()
+        }}>
+          <summary>{text.cupAllowance} · {values.cup || '0'}</summary>
+          <input aria-label={text.cupAllowance} type="number" step="any" inputMode="decimal" value={values.cup} onChange={e => edit('cup', e.target.value)} />
+        </details>
         {draft && <Button type="submit">{text.applySettings}</Button>}
-        {requirement && <Button type="button" variant="ghost" onClick={() => {
+        {requirement && <Button className="mobile-clear-target" type="button" variant="ghost" aria-label={text.clearSpecifiedWeight} title={text.clearSpecifiedWeight} onClick={() => {
           changeRequirement?.(null); setDraft(null); setError('')
-        }}>{text.clearSpecifiedWeight}</Button>}
-      </div>}
-    </form> : hasWood ? <label>{text.rawWeightMode} ({text.ounceUnit})
-      <input type="number" step="any" inputMode="decimal" value={trialOz} onChange={e => changeTrial?.(e.target.value)} />
+        }}><X size={16} aria-hidden="true" /></Button>}
+      </div>
+      {error && <p role="alert" className="weight-input-error">{error}</p>}
+    </form> : hasWood ? <div className="stock-trial-line"><label>{text.rawWeightMode} ({text.ounceUnit})
+      <input type="number" step="any" inputMode="decimal" enterKeyHint="done" onKeyDown={finishRawWeight} value={trialOz} onChange={e => changeTrial?.(e.target.value)} />
       {trialOz && !positiveFinite(Number(trialOz)) && <span role="alert" className="weight-input-error">{text.invalidPositiveNumber}</span>}
-    </label> : <Button type="button" variant="outline" onClick={openWood}>{text.selectMaterialFirst}</Button>}
+    </label>{stockResults}</div> : <Button type="button" variant="outline" onClick={openWood}>{text.selectMaterialFirst}</Button>}
   </div>
 }

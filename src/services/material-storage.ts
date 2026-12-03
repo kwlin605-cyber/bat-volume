@@ -12,8 +12,8 @@ function validLibrary(library: MaterialLibrary): boolean {
 }
 
 // Project older device records onto the current settings before using or syncing them.
-function settingsOnly({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }: MaterialLibrary['profiles'][number]) {
-  return { id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity, wholeAllowanceMm, trimmedAllowanceMm, insetPercent }
+function settingsOnly({ id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity }: MaterialLibrary['profiles'][number]) {
+  return { id, name, diameterCm, lengthCm, weightErrorPercent, referenceDensity }
 }
 export function readMaterialState(storage: SettingsStorage) {
   const empty: MaterialState = { ...emptyLibrary(), bases: {} }

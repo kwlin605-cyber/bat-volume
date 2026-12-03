@@ -5,8 +5,10 @@ import BatchResults from './features/batch/batch-results'
 import { useBatchSession } from './hooks/use-batch-session'
 import { FileActions } from './components/file-actions'
 import { PreviewStockContext } from './hooks/use-whole-stock-preview'
+import { useStageVolumes } from './hooks/use-stage-volumes'
 import { useBladeWidth } from './hooks/use-blade-width'
 import { useDesktop } from './hooks/use-desktop'
+import { supportsStageVolumes } from './domain/weighing'
 import { materialDensity } from './domain/weight'
 import { useMaterialSettings } from './features/batch/use-material-settings'
 import { MaterialSyncReview } from './components/material-sync-review'
@@ -60,7 +62,9 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [session, expire])
   const delivery = useWeighingSync(session?.token, notify, expire)
-  const woods = useMaterialSettings(session?.token, notify, expire)
+  const weighing = useWeighingPreferences()
+  const { processing, showRecords, showTrimmed, position } = weighing.value
+  const woods = useMaterialSettings(session?.token, notify, expire, processing.insetPercent)
   const { material, profiles, selected, selectProfile, applyProfile, storageUnavailable: materialStorageUnavailable } = woods
   const { mode: weightUnit, selectMode: selectWeightUnit, storageUnavailable: weightUnitStorageUnavailable } = useWeightUnit()
   const { mode: lengthUnit, selectMode: selectLengthUnit, storageUnavailable: lengthUnitStorageUnavailable } = useLengthUnit()
@@ -82,18 +86,19 @@ export default function App() {
   </div>
   const settingsLabel = selected ? text.materialSettingsWithName(selected.name) : text.materialSettings
 
-  const weighing = useWeighingPreferences()
   const hasFile = entries.length > 0
   const activeEntry = entries.at(-1) ?? null
+  const stageTrial = !desktop && weighing.value.mode === 'stock' && activeEntry?.state.status === 'result' && supportsStageVolumes(activeEntry.state.result)
+  const trialVolumes = useStageVolumes(stageTrial ? activeEntry.id : undefined, selected, blade.widthMm, position, processing, loadFile)
   function recordPanel(entry: AnalysisEntry | null) {
-    if (!entry || !session) return null
+    if (!entry || !showRecords) return null
     if (entry.state.status !== 'result') return <p role="status">{entry.state.status === 'loading' ? text.loading : text[entry.state.reason]}</p>
-    if (entry.state.result.status === 'undetermined' && !entry.state.result.profile && entry.state.result.code !== 'noProfile') {
+    if (!supportsStageVolumes(entry.state.result)) {
       return <p role="status">{text.noStageVolume}</p>
     }
     const base = selected && woods.bases[selected.id]
     return <WeighingWorkspace key={entry.id} profiles={profiles} selected={selected} selectWood={() => setSettingsOpen(true)} entry={entry} width={blade.widthMm}
-      token={session.token} materialId={base?.profile.id}
+      token={session?.token} materialId={session ? base?.profile.id : selected?.id} processing={processing} showTrimmed={showTrimmed} trialVolumes={stageTrial ? trialVolumes : undefined}
       feedback={delivery.feedback} retry={delivery.retry} expire={expire} position={weighing.value.position} loadFile={loadFile} />
   }
 
@@ -153,7 +158,7 @@ export default function App() {
         }}
       />
 
-      <PreviewStockContext.Provider value={{ wood: selected, width: blade.widthMm, position: weighing.value.position, loadFile }}>
+      <PreviewStockContext.Provider value={{ wood: selected, width: blade.widthMm, position, processing, loadFile }}>
       <main className={`app-main ${hasFile ? 'with-result' : 'is-empty'} ${removing ? 'is-removing' : ''}`}>
         {restoring ? (
           <p className="session-restoring" role="status">
@@ -210,7 +215,8 @@ export default function App() {
             calculationMode={weighing.value.mode}
             onCalculationModeChange={mode => weighing.change({ mode })}
             trialOz={woods.trialOz}
-            onTrialOzChange={input => woods.setTrialInput(input, 'oz')}
+            onTrialOzChange={woods.setTrialInput}
+            showTrimmed={showTrimmed} stageVolumes={trialVolumes}
             hasWood={!!selected}
             entry={activeEntry}
             material={material}
@@ -283,16 +289,22 @@ export default function App() {
           onMachineSaved={() => notify(text.toastSaved)}
           onSelect={selectProfile}
           position={weighing.value.position}
-          onPosition={position => weighing.change({ position })}
-          storageUnavailable={materialStorageUnavailable || blade.storageUnavailable}
+          processing={processing}
+          showTrimmed={desktop || showTrimmed}
+          onPosition={(position, processing) => weighing.change({ position, processing })}
+          storageUnavailable={materialStorageUnavailable || blade.storageUnavailable || weighing.unavailable}
           bladeWidthMm={blade.widthMm}
           onBladeWidthChange={blade.applyBladeWidth}
           trialDensity={material.weightG === null ? null : materialDensity(material)}
-          trialInput={woods.trialInput}
+          trialInput={woods.trialOz}
           onTrialInput={woods.setTrialInput}
           onApply={applyProfile}
           onDismiss={() => setSettingsOpen(false)}
-          unitPreferences={!desktop ? (
+          unitPreferences={!desktop ? (<>
+            <div className="weigh-display-options">
+              <label><input type="checkbox" checked={showRecords} onChange={e => weighing.change({ showRecords: e.target.checked })} />{text.showRecords}</label>
+              <label><input type="checkbox" checked={showTrimmed} onChange={e => weighing.change({ showTrimmed: e.target.checked })} />{text.showTrimmed}</label>
+            </div>
             <DisplayUnitSettings
               weightUnit={weightUnit}
               lengthUnit={lengthUnit}
@@ -301,7 +313,7 @@ export default function App() {
               massUnits={massUnits.units}
               onMassUnitsChange={massUnits.applyUnits}
             />
-          ) : undefined}
+          </>) : undefined}
         />
       )}
 

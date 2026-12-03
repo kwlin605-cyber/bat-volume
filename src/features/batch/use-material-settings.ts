@@ -1,4 +1,4 @@
-import { fromGrams, toGrams, type WeightUnit } from '../../domain/weight-unit'
+import { toGrams } from '../../domain/weight-unit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { positiveFinite } from '../../domain/weight'
 import { materialStorage, publicMaterialKey } from '../../config/weight'
@@ -24,7 +24,7 @@ function load() {
 type Reason = 'open' | 'save' | 'login' | 'retry' | 'delete'
 export type SyncStatus = 'checking' | 'local' | 'pending' | 'choose' | 'ready' | 'login' | 'failed'
 
-export function useMaterialSettings(token: string | undefined, notify: (message: string) => void, expire: () => void) {
+export function useMaterialSettings(token: string | undefined, notify: (message: string) => void, expire: () => void, insetPercent: number) {
   const [data, setData] = useState(load)
   const latest = useRef(data)
   const [catalog, setCatalog] = useState(loadPublic)
@@ -229,20 +229,15 @@ export function useMaterialSettings(token: string | undefined, notify: (message:
   }
   const library = token ? data.state : catalog
   const selected = library.profiles.find(p => p.id === library.selectedId) ?? null
-  const [trial, setTrial] = useState<{ id: string; input: string; unit: WeightUnit } | null>(null)
+  const [trial, setTrial] = useState<{ id: string; input: string } | null>(null)
   const current = selected && selected.id === trial?.id ? trial : null
-  const grams = current ? toGrams(Number(current.input), current.unit) : null
+  const grams = current ? toGrams(Number(current.input), 'oz') : null
   const trialWeightG = positiveFinite(grams) ? grams : null
-  const material = useMemo(() => materialForCalculation(selected, trialWeightG), [selected, trialWeightG])
-  function trialValue(unit: WeightUnit) {
-    if (!current) return ''
-    if (current.unit === unit) return current.input
-    return trialWeightG === null ? '' : String(fromGrams(trialWeightG, unit))
+  const material = useMemo(() => materialForCalculation(selected, trialWeightG, insetPercent), [selected, trialWeightG, insetPercent])
+  function setTrialInput(input: string) {
+    if (selected) setTrial({ id: selected.id, input })
   }
-  function setTrialInput(input: string, unit: WeightUnit = 'g') {
-    if (selected) setTrial({ id: selected.id, input, unit })
-  }
-  return { material, trialInput: trialValue('g'), trialOz: trialValue('oz'), setTrialInput, profiles: library.profiles, deleteProfile, selected, applyProfile, selectProfile, bases: data.state.bases,
+  return { material, trialOz: current?.input ?? '', setTrialInput, profiles: library.profiles, deleteProfile, selected, applyProfile, selectProfile, bases: data.state.bases,
     storageUnavailable: data.unavailable || catalogUnavailable, status, differences, emptyCloud, review, errorText,
     dismiss: () => setReview(false), retry: () => void sync('retry'), decide }
 }

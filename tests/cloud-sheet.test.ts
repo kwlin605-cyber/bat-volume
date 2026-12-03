@@ -31,14 +31,14 @@ function service() {
   }
   const book = { getSheetByName: sheet, insertSheet: (name: string) => { tables.set(name, []); return sheet(name) } }
   const api = runInNewContext(readFileSync('apps-script/sync.gs','utf8') +
-    '\n;({doGet,deleteMaterial,readMaterialsV2,writeMaterialV2,saveWeighingsV2,readWeighingsV2})', {
+    '\n;({doGet,deleteMaterial,readMaterialsV3,writeMaterialV3,saveWeighingsV2,readWeighingsV2})', {
     PropertiesService: { getScriptProperties: () => ({getProperty: () => 'book'}) },
     SpreadsheetApp: { openById: () => book, flush() {} }, Utilities: { getUuid: randomUUID, DigestAlgorithm:{SHA_256:'sha256'}, Charset:{UTF_8:'utf8'},
       computeDigest: (algorithm: string, value: string) => createHash(algorithm).update(value).digest(),
       base64EncodeWebSafe: (value: Buffer) => value.toString('base64url') },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: {JSON: 'json'}, createTextOutput: (body: string) => ({setMimeType: () => JSON.parse(body)}) },
-  }) as { doGet: () => {schema: number; materials: CloudWood[]}; readMaterialsV2: () => CloudWood[]; writeMaterialV2: (p: MaterialProfile, base: string | null) => { saved?: CloudWood; conflict?: true }
+  }) as { doGet: () => {schema: number; materials: CloudWood[]}; readMaterialsV3: () => CloudWood[]; writeMaterialV3: (p: MaterialProfile, base: string | null) => { saved?: CloudWood; conflict?: true }
     deleteMaterial: (id:string, version:string | null, name:string) => {deleted?:true;conflict?:true}
     saveWeighingsV2: (s: Submission) => {id: string; count: number}; readWeighingsV2: (before?: number) => {items: CloudHistoryItem[]; before: number | null} }
   return { api, tables, accesses }
@@ -48,12 +48,13 @@ const maple: MaterialProfile = { id:'a', name:'楓木', diameterCm:7.1, lengthCm
 describe('deployed Apps Script data contracts', () => {
   it('public reads expose only the current material settings and leave an empty sheet untouched', () => {
     const {api, tables, accesses} = service()
-    expect(api.doGet()).toEqual({schema:2, materials:[]})
+    expect(api.doGet()).toEqual({schema:3, materials:[]})
     expect(tables.size).toBe(0)
-    api.writeMaterialV2({...maple, ...{ privateNote:'private' }}, null)
+    api.writeMaterialV3({...maple, ...{ privateNote:'private', wholeAllowanceMm:0.5, trimmedAllowanceMm:0.2, insetPercent:4 }}, null)
     accesses.length = 0
     expect(api.doGet().materials[0].profile).not.toHaveProperty('privateNote')
-    expect(accesses).toEqual(['木料設定'])
+    expect(api.doGet().materials[0].profile).toEqual(maple)
+    expect(accesses).toEqual(['木料設定','木料設定'])
     tables.get('木料設定')![0][0] = 'unknown header'
     expect(() => api.doGet()).toThrow()
   })
@@ -81,26 +82,26 @@ describe('deployed Apps Script data contracts', () => {
   })
   it('rejects concurrent overwrites and reuses the immutable matching version on revert', () => {
     const {api, tables} = service()
-    const first = api.writeMaterialV2(maple,null).saved!
-    const second = api.writeMaterialV2({...maple,lengthCm:95},first.version).saved!
-    expect(api.writeMaterialV2({...maple,lengthCm:96},first.version)).toEqual({conflict:true})
-    expect(api.writeMaterialV2({...maple,id:'b'},null)).toEqual({conflict:true})
-    expect(api.writeMaterialV2(maple,second.version).saved!.version).toBe(first.version)
+    const first = api.writeMaterialV3(maple,null).saved!
+    const second = api.writeMaterialV3({...maple,lengthCm:95},first.version).saved!
+    expect(api.writeMaterialV3({...maple,lengthCm:96},first.version)).toEqual({conflict:true})
+    expect(api.writeMaterialV3({...maple,id:'b'},null)).toEqual({conflict:true})
+    expect(api.writeMaterialV3(maple,second.version).saved!.version).toBe(first.version)
     expect(tables.get('木料設定')).toHaveLength(2)
     expect(tables.get('秤重用木料')).toHaveLength(1)
-    expect(tables.get('木料設定')![1]).toEqual(['楓木',7.1,94,'',2,3,0,0,'a'])
+    expect(tables.get('木料設定')![1]).toEqual(['楓木',7.1,94,'',2,'a'])
     expect(api.doGet().materials).toEqual([first])
   })
   it('retries a four-stick submission exactly once and reads original dimensions and uncorrected measurements', () => {
     const {api,tables} = service()
-    const version = api.writeMaterialV2(maple,null).saved!.version
+    const version = api.writeMaterialV3(maple,null).saved!.version
     const whole = {weightG:910,volumeCm3:1516.6109999999999}
     const trimmed = {weightG:870,volumeCm3:1260.15}
     const entry = {rawG:2200, whole, trimmed}
     const submission = {id:randomUUID(),time:1764464400000,wood:{materialId:'a',diameterCm:7.1,lengthCm:94},
       entries:[entry,{...entry,trimmed:null},{...entry,whole:null},entry]}
     // Another device renamed and resized the wood while this submission was offline.
-    api.writeMaterialV2({...maple,name:'新楓木',lengthCm:96},version)
+    api.writeMaterialV3({...maple,name:'新楓木',lengthCm:96},version)
     const first = api.saveWeighingsV2(submission)
     expect(api.saveWeighingsV2(submission)).toEqual(first)
     expect(() => api.saveWeighingsV2({...submission,entries:[entry]})).toThrow()
@@ -122,13 +123,13 @@ describe('deployed Apps Script data contracts', () => {
   })
   it('keeps deleted IDs separate from specifications and accepts late measurements under the last name', () => {
     const {api,tables} = service()
-    const first = api.writeMaterialV2(maple, null).saved!
-    const renamed = api.writeMaterialV2({...maple,name:'舊料'}, first.version).saved!
+    const first = api.writeMaterialV3(maple, null).saved!
+    const renamed = api.writeMaterialV3({...maple,name:'舊料'}, first.version).saved!
     expect(api.deleteMaterial('a', first.version, maple.name)).toEqual({conflict:true})
     expect(api.deleteMaterial('a', renamed.version, 'stale')).toEqual({deleted:true})
     expect(api.deleteMaterial('a', renamed.version, 'stale')).toEqual({deleted:true})
-    const other = api.writeMaterialV2({...maple,id:'b',name:'舊料'}, null).saved!
-    expect(api.writeMaterialV2(maple, null)).toEqual({deleted:true})
+    const other = api.writeMaterialV3({...maple,id:'b',name:'舊料'}, null).saved!
+    expect(api.writeMaterialV3(maple, null)).toEqual({deleted:true})
     api.deleteMaterial('b', other.version, 'stale')
     const table = tables.get('秤重用木料')!
     expect([...tables.keys()]).toEqual(['木料設定','秤重紀錄','秤重用木料','體積'])
@@ -139,7 +140,7 @@ describe('deployed Apps Script data contracts', () => {
     expect(() => api.saveWeighingsV2({...submission,wood:{...submission.wood,materialId:'missing'}})).toThrow()
     for (const lengthCm of [94,95,96]) api.saveWeighingsV2({...submission,id:randomUUID(),wood:{...submission.wood,lengthCm}})
     expect(table.slice(1).map(row => row.slice(0,3))).toEqual([94,95,96].map(n => ['a',7.1,n]))
-    const third = api.writeMaterialV2({...maple,id:'c'}, null).saved!
+    const third = api.writeMaterialV3({...maple,id:'c'}, null).saved!
     api.deleteMaterial('c',third.version,maple.name)
     expect(table[3].slice(5)).toEqual(['c',maple.name])
     expect(table[3][2]).toBe(96)
@@ -147,12 +148,12 @@ describe('deployed Apps Script data contracts', () => {
   })
   it('can finish a deletion interrupted after archiving the name', () => {
     const {api,tables} = service()
-    const wood = api.writeMaterialV2(maple, null).saved!
+    const wood = api.writeMaterialV3(maple, null).saved!
     const active = tables.get('木料設定')!
     const remove = vi.spyOn(active, 'splice').mockImplementationOnce(() => { throw Error('write interrupted') })
     expect(() => api.deleteMaterial(maple.id, wood.version, maple.name)).toThrow('write interrupted')
     remove.mockRestore()
-    expect(api.writeMaterialV2({...maple,name:'改名'},wood.version)).toEqual({deleted:true})
+    expect(api.writeMaterialV3({...maple,name:'改名'},wood.version)).toEqual({deleted:true})
     expect(api.deleteMaterial(maple.id, wood.version, maple.name)).toEqual({deleted:true})
     expect(tables.get('秤重用木料')).toHaveLength(2)
     expect(api.doGet().materials).toEqual([])
@@ -160,10 +161,10 @@ describe('deployed Apps Script data contracts', () => {
   it('reuses measured sizes after a revert and rejects an unmatched original table without writing', () => {
     const {api,tables} = service()
     tables.set('木料設定',[['版本','更新順序','木料資料']])
-    expect(() => api.writeMaterialV2(maple,null)).toThrow()
+    expect(() => api.writeMaterialV3(maple,null)).toThrow()
     expect([...tables.keys()]).toEqual(['木料設定'])
     tables.clear()
-    api.writeMaterialV2(maple,null)
+    api.writeMaterialV3(maple,null)
     const submission = {id:randomUUID(),time:2000,wood:{materialId:'a',diameterCm:7.1,lengthCm:94},
       entries:[{rawG:2000,whole:null,trimmed:{weightG:870,volumeCm3:1260.15}}]}
     api.saveWeighingsV2(submission)

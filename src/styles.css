@@ -203,8 +203,6 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .mobile-header-btn:active { background: var(--ui-mobileHeaderBorder); color: var(--color-white); }
 
 .mobile-card { border: 1px solid var(--ui-cardBorder); border-radius: 18px; padding: 22px 20px; background: var(--color-white); box-shadow: 0 2px 6px var(--ui-mobileCardShadow); }
-.mobile-card-tag-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.mobile-card-tag { font-size: 12px; font-weight: 600; color: var(--ui-secondaryText); text-transform: uppercase; letter-spacing: 0.04em; }
 .mobile-unit-toggle { border: 1px solid var(--color-line); background: var(--ui-unitSurface); color: var(--color-text); font-size: 11px; font-weight: 500; border-radius: 12px; padding: 4px 10px; cursor: pointer; }
 .mobile-unit-toggle:active { background: var(--ui-unitPressed); }
 
@@ -216,7 +214,16 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--ui-inputO
 .mobile-weight-val { font-size: 32px; font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .mobile-weight-sub { font-size: 13px; color: var(--ui-secondaryText); }
 
-.mobile-weight-controls { display: grid; gap: 12px; margin-bottom: 16px; }
+.mobile-weight-hero { padding: 12px 14px; }
+.mobile-weight-controls { display: grid; gap: 8px; }
+.mobile-weight-hero .mobile-weights-grid { margin-top: 8px; }
+.weight-mode-line, .weight-target-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.weight-mode-line { justify-content: space-between; }
+.weight-target-actions .mobile-cup { flex: 1 1 auto; }
+.weight-target-actions .mobile-clear-target { width: 44px; height: 44px; padding: 0; color: var(--ui-clearTargetText); }
+.stock-trial-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); align-items: end; gap: 8px 12px; }
+.weigh-display-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.weigh-display-options label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .mobile-weight-controls .unit-selector { margin: 0; border: 0; padding: 0; }
 .mobile-weight-controls .unit-selector legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mobile-weight-controls .unit-selector > div { margin: 0; }

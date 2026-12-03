@@ -2,6 +2,13 @@ import type { DiagnosticCode, GripDiagnosticCode } from '../domain/types'
 
 export const text = {
   locale: 'zh-TW',
+  processingSettings: '加工設定',
+  mobileDisplaySettings: '顯示設定',
+  showRecords: '顯示紀錄',
+  showTrimmed: '顯示粗磨切端後',
+  recordLoginRequired: '登入後可送出',
+  hiddenDraftRows: '有未送出的隱藏階段資料，請在顯示設定開啟後確認。',
+  stageEstimate: { whole: '下機整支預估', trimmed: '粗磨切端後預估' },
   trialMaterialWeight: '試算原料重量（僅供本次試算）',
   wholeMass: '下機整支實重', trimmedMass: '粗磨切端後實重',
   legacyDraft: '這筆是舊版待送資料。請先核對舊表是否已記錄，再決定是否重新填報。',
@@ -25,7 +32,7 @@ export const text = {
   addCloudWood: '加入試算表', cloudHistory: '試算表秤重紀錄', localHistory: '原本的本機紀錄',
   recordNeedsWood: '請先同步這組木料，再儲存秤重紀錄。',
   recordRetry: '待確認上次儲存結果，請重試。', recordPending: '待同步',
-  materialConflictLabels: {name:'木料名稱',diameterCm:'直徑（cm）',lengthCm:'長度（cm）',weightErrorPercent:'估算誤差（%）',wholeAllowanceMm:'下機整支預留（mm）',trimmedAllowanceMm:'粗磨切端後預留（mm）',insetPercent:'挑料內縮（%）',referenceDensity:'參考密度'},
+  materialConflictLabels: {name:'木料名稱',diameterCm:'直徑（cm）',lengthCm:'長度（cm）',weightErrorPercent:'估算誤差（%）',referenceDensity:'參考密度'},
   sheetConnection: 'Google 試算表連線',
   sheetAuthorize: '使用 Google 帳號連線',
   sheetRetry: '重新載入 Google 登入',

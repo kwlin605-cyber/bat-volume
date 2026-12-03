@@ -2,7 +2,8 @@ import { type ReactNode, useState } from 'react'
 import { Box, ChevronDown, CircleAlert, FileCode2, LoaderCircle, Settings2, X } from 'lucide-react'
 import type { AnalysisEntry } from '../services/analysis-state'
 import type { MaterialSettings, WeightRange } from '../domain/weight'
-import { calculateMaterialWeight } from '../domain/weight'
+import { estimateBatWeight, calculateMaterialWeight } from '../domain/weight'
+import { stages, supportsStageVolumes, type StageVolumes } from '../domain/weighing'
 import type { WeightDisplayMode } from '../domain/weight-unit'
 import type { LengthDisplayMode } from '../domain/length-unit'
 import { materialWeightNotice } from '../lib/material-weight-notice'
@@ -20,6 +21,8 @@ import type { MassPropertyUnits } from '../domain/mass-property-units'
 import { defaultMassPropertyUnits } from '../config/mass-properties'
 
 interface Props {
+  stageVolumes?: StageVolumes | null
+  showTrimmed?: boolean
   calculationMode?: CalculationMode
   onCalculationModeChange?: (value: CalculationMode) => void
   hasWood?: boolean
@@ -41,7 +44,7 @@ interface Props {
 }
 
 export function MobileResultView({
-  entry, recordPanel, calculationMode = 'target', onCalculationModeChange, hasWood = true, trialOz = '', onTrialOzChange,
+  entry, recordPanel, stageVolumes, showTrimmed = false, calculationMode = 'target', onCalculationModeChange, hasWood = true, trialOz = '', onTrialOzChange,
   material,
   weightUnit,
   lengthUnit,
@@ -66,6 +69,16 @@ export function MobileResultView({
   const notice = materialWeightNotice(materialCalc, Boolean(target))
   const usableMaterial = stockMode && materialCalc?.kind !== 'reference' ? { ...activeMaterial, weightG: null } : activeMaterial
   const properties = calculateBatProperties(result, usableMaterial, target)
+  const canTrial = result && supportsStageVolumes(result)
+  const stageMaterial = calculated ? usableMaterial : activeMaterial
+  const stageResults = stockMode && stages.filter(stage => stage === 'whole' || showTrimmed).map(stage => {
+    const grams = estimateBatWeight(stageMaterial, stageVolumes?.[stage] ?? null)
+    return <div className="mobile-weight-block" key={stage}>
+      <span className="mobile-weight-label">{text.stageEstimate[stage]}</span>
+      <div className="mobile-weight-val-wrap"><span className="mobile-weight-val">{grams === null ? text.missingValue : weightDisplay(grams, undefined, 'g').display}</span>
+        {grams !== null && <small className="mobile-weight-sub">{text.weightUnit}</small>}</div>
+    </div>
+  })
   const recordButton = recordPanel && <RecordDialogButton model={displayFileName(source.name)}>{recordPanel}</RecordDialogButton>
   const batWeightFormatted = properties.weightG
     ? weightDisplay(properties.weightG.min, properties.weightG.max, 'g')
@@ -128,7 +141,55 @@ export function MobileResultView({
 
       {/* Main Content */}
       <main className="mobile-view-content">
-        {!calculated && recordButton}
+        {canTrial ? (
+          <section className="mobile-card mobile-weight-hero" aria-label={text.weightMode}>
+            <MobileWeightControls recordButton={recordButton} stockResults={stageResults} mode={calculationMode} changeMode={onCalculationModeChange}
+              trialOz={trialOz} changeTrial={onTrialOzChange} hasWood={hasWood} openWood={onMaterialOpen}
+              requirement={requirement} changeRequirement={onRequirementChange} />
+
+            {/* Weight Grid */}
+            {calculated && !stockMode && <div className="mobile-weights-grid">
+              {/* Left: Bat Weight (Target or Estimated) */}
+              <div className="mobile-weight-block">
+                <span className="mobile-weight-label">
+                  {target ? text.batWeight : text.estimatedBatWeight}
+                </span>
+                <div className="mobile-weight-val-wrap">
+                  {batWeightFormatted ? (
+                    <>
+                      <span className="mobile-weight-val">{batWeightFormatted.display}</span>
+                      <small className="mobile-weight-sub">{text.weightUnit}</small>
+                    </>
+                  ) : (
+                    <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="mobile-weight-block">
+                <span className="mobile-weight-label">{text.requiredMaterialWeight}</span>
+                <div className="mobile-weight-val-wrap">
+                  {matWeightFormatted ? (
+                    <>
+                      <span className="mobile-weight-val font-semibold">{matWeightFormatted.display}</span>
+                      <small className="mobile-weight-sub">
+                        {weightUnit === 'both' ? text.ounceUnit : weightUnitLabel(weightUnit)}
+                      </small>
+                    </>
+                  ) : notice ? (
+                    <span className="mobile-weight-val text-[color:var(--ui-warningText)] text-sm">{notice}</span>
+                  ) : (
+                    <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
+                  )}
+                  {matWeightFormatted?.secondary && (
+                    <small className="mobile-weight-sub">/ {matWeightFormatted.secondary} {text.weightUnit}</small>
+                  )}
+                </div>
+              </div>
+            </div>}
+            {stockMode && notice && <p className="weight-input-error" role="status">{notice}</p>}
+          </section>
+        ) : recordButton}
         {state.status === 'loading' ? (
           <div className="mobile-card mobile-loading-card">
             <LoaderCircle className="spin text-[color:var(--ui-controlMuted)]" size={26} aria-hidden="true" />
@@ -136,59 +197,6 @@ export function MobileResultView({
           </div>
         ) : calculated && result && dimensions ? (
           <>
-            {/* Hero Card: Prominent Weights */}
-            <section className="mobile-card mobile-weight-hero" aria-label={text.weightMode}>
-              <div className="mobile-card-tag-row">
-                <span className="mobile-card-tag">{text.weightMode}</span>
-                {recordButton}
-              </div>
-              <MobileWeightControls mode={calculationMode} changeMode={onCalculationModeChange}
-                trialOz={trialOz} changeTrial={onTrialOzChange} hasWood={hasWood} openWood={onMaterialOpen}
-                requirement={requirement} changeRequirement={onRequirementChange} />
-
-              {/* Weight Grid */}
-              <div className="mobile-weights-grid">
-                {/* Left: Bat Weight (Target or Estimated) */}
-                <div className="mobile-weight-block">
-                  <span className="mobile-weight-label">
-                    {target ? text.batWeight : text.estimatedBatWeight}
-                  </span>
-                  <div className="mobile-weight-val-wrap">
-                    {batWeightFormatted ? (
-                      <>
-                        <span className="mobile-weight-val">{batWeightFormatted.display}</span>
-                        <small className="mobile-weight-sub">{text.weightUnit}</small>
-                      </>
-                    ) : (
-                      <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
-                    )}
-                  </div>
-                </div>
-
-                {!stockMode && <div className="mobile-weight-block">
-                  <span className="mobile-weight-label">{text.requiredMaterialWeight}</span>
-                  <div className="mobile-weight-val-wrap">
-                    {matWeightFormatted ? (
-                      <>
-                        <span className="mobile-weight-val font-semibold">{matWeightFormatted.display}</span>
-                        <small className="mobile-weight-sub">
-                          {weightUnit === 'both' ? text.ounceUnit : weightUnitLabel(weightUnit)}
-                        </small>
-                      </>
-                    ) : notice ? (
-                      <span className="mobile-weight-val text-[color:var(--ui-warningText)] text-sm">{notice}</span>
-                    ) : (
-                      <span className="mobile-weight-val text-[color:var(--ui-controlHint)]">{text.missingValue}</span>
-                    )}
-                    {matWeightFormatted?.secondary && (
-                      <small className="mobile-weight-sub">/ {matWeightFormatted.secondary} {text.weightUnit}</small>
-                    )}
-                  </div>
-                </div>}
-              </div>
-              {stockMode && notice && <p className="weight-input-error" role="status">{notice}</p>}
-            </section>
-
             {/* Geometry Dimensions Card */}
             <section className="mobile-card mobile-dimensions-card">
               <dl className="mobile-dims-list">

@@ -1,5 +1,5 @@
 /* Keep the API executable owner-only. The anonymous web app exposes just doGet. */
-const woodTab_ = ['木料設定', ['名稱', '直徑（cm）', '長度（cm）', '參考密度（g/cm³）', '估算誤差（%）', '挑料內縮（%）', '下機整支預留（mm）', '粗磨切端後預留（mm）', '木料編號']]
+const woodTab_ = ['木料設定', ['名稱', '直徑（cm）', '長度（cm）', '參考密度（g/cm³）', '估算誤差（%）', '木料編號']]
 const specTab_ = ['秤重用木料', ['木料編號', '當時直徑（cm）', '當時長度（cm）', '規格編號', '', '已刪除木料編號', '最後名稱']]
 const volumeTab_ = ['體積', ['加工後體積（cm³）', '體積編號']]
 const recordTab_ = ['秤重紀錄', ['秤重時間', '原料實重（g）', '下機整支實重（g）', '粗磨切端後實重（g）', '木料規格編號', '下機整支體積編號', '粗磨切端後體積編號', '紀錄編號']]
@@ -51,34 +51,29 @@ function writeRows_(sheet, row, data, column = 1) {
 }
 function settings_(input) {
   const { name, diameterCm, lengthCm, referenceDensity, weightErrorPercent, id } = input
-  const insetPercent = input.insetPercent ?? 3
-  const wholeAllowanceMm = input.wholeAllowanceMm ?? 0
-  const trimmedAllowanceMm = input.trimmedAllowanceMm ?? 0
   if (typeof id !== 'string' || !id || typeof name !== 'string' || !name.trim() ||
     !positive_(diameterCm) || !positive_(lengthCm) || !positive_(Math.PI * (diameterCm / 2) ** 2 * lengthCm) ||
     !(referenceDensity === null || positive_(referenceDensity)) ||
-    !Number.isFinite(weightErrorPercent) || weightErrorPercent <= -100 ||
-    ![insetPercent, wholeAllowanceMm, trimmedAllowanceMm].every(n => Number.isFinite(n) && n >= 0) || insetPercent > 50) throw Error('無效木料')
-  return { name, diameterCm, lengthCm, referenceDensity, weightErrorPercent, insetPercent, wholeAllowanceMm, trimmedAllowanceMm, id }
+    !Number.isFinite(weightErrorPercent) || weightErrorPercent <= -100) throw Error('無效木料')
+  return { name, diameterCm, lengthCm, referenceDensity, weightErrorPercent, id }
 }
 function version_(profile) {
   const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(profile), Utilities.Charset.UTF_8)
   return Utilities.base64EncodeWebSafe(hash)
 }
 function woodRows_(sheet) {
-  return rows_(sheet, 9).map(([name, diameter, length, density, error, inset, whole, trimmed, id]) => {
+  return rows_(sheet, 6).map(([name, diameter, length, density, error, id]) => {
     const numeric = n => n === '' ? NaN : Number(n)
     const profile = settings_({ name, id, diameterCm:numeric(diameter), lengthCm:numeric(length),
-      referenceDensity:density === '' ? null : numeric(density), weightErrorPercent:numeric(error),
-      insetPercent:numeric(inset), wholeAllowanceMm:numeric(whole), trimmedAllowanceMm:numeric(trimmed) })
+      referenceDensity:density === '' ? null : numeric(density), weightErrorPercent:numeric(error) })
     return {profile, version:version_(profile)}
   })
 }
-function readMaterialsV2() {
+function readMaterialsV3() {
   return woodRows_(tab_(book_(), woodTab_, false))
 }
 function doGet() {
-  return ContentService.createTextOutput(JSON.stringify({schema:2, materials:readMaterialsV2()}))
+  return ContentService.createTextOutput(JSON.stringify({schema:3, materials:readMaterialsV3()}))
     .setMimeType(ContentService.MimeType.JSON)
 }
 function writableBook_() {
@@ -89,7 +84,7 @@ function writableBook_() {
   const [woods, records, specs, volumes] = tabs.map((spec,i) => existing[i] || tab_(book,spec,true))
   return { woods, specs, volumes, records }
 }
-function writeMaterialV2(input, expected) {
+function writeMaterialV3(input, expected) {
   const profile = settings_(input)
   const version = version_(profile)
   return locked_(() => {
@@ -102,7 +97,7 @@ function writeMaterialV2(input, expected) {
     if ((existing ? existing.version : null) !== expected ||
       list.some(w => w.profile.id !== profile.id && w.profile.name === profile.name)) return {conflict:true}
     writeRows_(woods, existing ? index + 2 : woods.getLastRow() + 1, [[profile.name, profile.diameterCm, profile.lengthCm,
-      profile.referenceDensity ?? '', profile.weightErrorPercent, profile.insetPercent, profile.wholeAllowanceMm, profile.trimmedAllowanceMm, profile.id]])
+      profile.referenceDensity ?? '', profile.weightErrorPercent, profile.id]])
     return {saved:{profile,version}}
   })
 }

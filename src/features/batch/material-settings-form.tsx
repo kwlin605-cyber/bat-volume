@@ -23,9 +23,6 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDelete, onD
   const weightError = editedError ?? formatCorrectionPercent(originalError)
   const correction = editedError === null ? originalError : Number(editedError)
   const [density, setDensity] = useState(profile?.referenceDensity?.toString() ?? '')
-  const [whole, setWhole] = useState(String(profile?.wholeAllowanceMm ?? 0))
-  const [trimmed, setTrimmed] = useState(String(profile?.trimmedAllowanceMm ?? 0))
-  const [inset, setInset] = useState(String(profile?.insetPercent ?? 3))
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -48,12 +45,8 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDelete, onD
       setError(text.invalidPositiveNumber); return
     }
     if (!validWeightError(correction)) { setError(text.invalidWeightError); return }
-    if ([whole, trimmed, inset].some(v => !v.trim() || !Number.isFinite(Number(v)) || Number(v) < 0) || Number(inset) > 50) {
-      setError(text.invalidAllowances); return
-    }
     const issue = onApply({
       id: profile?.id ?? crypto.randomUUID(), name: name.trim(), diameterCm: Number(diameter), lengthCm: Number(length),
-      wholeAllowanceMm: Number(whole), trimmedAllowanceMm: Number(trimmed), insetPercent: Number(inset),
       weightErrorPercent: correction, referenceDensity,
     })
     if (issue) setError(issue)
@@ -75,9 +68,6 @@ export function MaterialSettingsForm({ profile, profiles, onApply, onDelete, onD
     <NumberField label={text.stockLength} unit={text.centimetreUnit} value={length} change={setLength} />
     {volume !== null && <p className="effective-density">{text.materialVolume} {formatVolume(volume)} {text.volumeUnit}</p>}
     <NumberField signed label={text.measuredWeightError} unit={text.percentUnit} value={weightError} change={setWeightError} />
-    <NumberField label={text.wholeAllowance} unit={text.millimetreUnit} value={whole} change={setWhole} />
-    <NumberField label={text.trimmedAllowance} unit={text.millimetreUnit} value={trimmed} change={setTrimmed} />
-    <NumberField label={text.selectionInset} unit={text.percentUnit} value={inset} change={setInset} />
     <details className="material-optional"><summary>{text.optionalEstimates}</summary>
       <NumberField label={text.referenceDensity} unit={text.densityUnit} value={density} change={setDensity} optional />
     </details>

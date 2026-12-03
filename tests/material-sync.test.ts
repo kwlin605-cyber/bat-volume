@@ -4,7 +4,7 @@ import { editMaterial, reconcileMaterials, type CloudWood, type MaterialState } 
 import { readMaterialState, saveMaterialLibrary } from '../src/services/material-storage'
 
 const maple = { id: 'local', name: '楓木', diameterCm: 7.1, lengthCm: 94, referenceDensity: null, weightErrorPercent: 2 }
-const cloud: CloudWood = { version: 'original', profile: { ...maple, id: 'remote', insetPercent: 3, wholeAllowanceMm: 0 } }
+const cloud: CloudWood = { version: 'original', profile: { ...maple, id: 'remote' } }
 const first: MaterialState = { profiles: [maple], bases: {}, selectedId: maple.id }
 const synced = reconcileMaterials(first, [cloud]).state
 

@@ -1,20 +1,26 @@
 import { clipProfile, integrateVolumeMm3 } from './geometry/volume'
+import type { AnalysisResult } from './types'
 import type { MaterialProfile } from './material-profile'
 import { fromGrams, toGrams, type WeightUnit } from './weight-unit'
 import { positiveFinite } from './weight'
+import { defaultProcessing } from './processing-settings'
 import { stockSetup, stockCuts, type StockPosition } from './machined-stock'
 export { defaultPosition, validPosition, type StockPosition } from './machined-stock'
 
 export type Stage = 'whole' | 'trimmed'
 export type StageVolumes = Record<Stage, number | null>
-export function weighingVolumes(anc: string, wood: MaterialProfile, width: number, position: StockPosition): StageVolumes {
+export function supportsStageVolumes(result: AnalysisResult): boolean {
+  return result.status === 'calculated' || Boolean(result.profile) || result.code === 'noProfile'
+}
+
+export function weighingVolumes(anc: string, wood: MaterialProfile, width: number, position: StockPosition, settings = defaultProcessing): StageVolumes {
   const volumes: StageVolumes = { whole: null, trimmed: null }
   const setup = stockSetup(anc, wood, width, position)
   if (!setup || setup.range.low >= setup.range.high) return volumes
   const { surface, range } = setup
-  const whole = surface(wood.wholeAllowanceMm ?? 0)
+  const whole = surface(settings.wholeAllowanceMm)
   volumes.whole = integrateVolumeMm3(whole.points) / 1000
-  const trimmed = wood.trimmedAllowanceMm === wood.wholeAllowanceMm ? whole : surface(wood.trimmedAllowanceMm ?? 0)
+  const trimmed = settings.trimmedAllowanceMm === settings.wholeAllowanceMm ? whole : surface(settings.trimmedAllowanceMm)
   const decision = stockCuts(trimmed, range)
   if (decision.status === 'detected') volumes.trimmed = integrateVolumeMm3(clipProfile(trimmed.points, decision.cuts)) / 1000
   return volumes
@@ -34,9 +40,12 @@ export interface StageMeasurement { weightG: number; volumeCm3: number }
 export interface Measurement { rawG: number; whole: StageMeasurement | null; trimmed: StageMeasurement | null }
 export interface WoodDimensions { materialId: string; diameterCm: number; lengthCm: number }
 
-export function prepareMeasurements(rows: WeighingRow[], volumes: StageVolumes) {
+export function prepareMeasurements(rows: WeighingRow[], volumes: StageVolumes, showTrimmed = true) {
   const measurements: Measurement[] = []
+  let hiddenEntries = false
   for (const row of rows) {
+    // Keep both stages of one stick together if its trimmed measurement is hidden.
+    if (!showTrimmed && row.trimmed) { hiddenEntries = true; continue }
     if ([row.raw, row.whole, row.trimmed].some(v => v && !positiveFinite(Number(v)))) {
       return { error: 'invalidPositiveNumber' } as const
     }
@@ -52,5 +61,6 @@ export function prepareMeasurements(rows: WeighingRow[], volumes: StageVolumes) 
     }
     measurements.push(item)
   }
-  return measurements.length ? { measurements } as const : { error: 'pairRequired' } as const
+  if (measurements.length) return { measurements } as const
+  return { error: hiddenEntries ? 'hiddenDraftRows' : 'pairRequired' } as const
 }

@@ -87,6 +87,7 @@ export const screenColors = {
   mobileHeaderBorder: '#3f3f46',
   mobileCardShadow: 'rgba(0,0,0,0.02)',
   unitSurface: '#f7f7f7',
+  clearTargetText: '#965656',
   dangerText: '#b91c1c',
   dangerBackground: '#fef2f2',
   dangerBorder: '#fecaca',

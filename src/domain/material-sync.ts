@@ -1,6 +1,6 @@
 import { saveProfile, selectAvailableProfile, validMaterialProfile, type MaterialLibrary, type MaterialProfile } from './material-profile'
 
-export const materialFields = ['name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'wholeAllowanceMm', 'trimmedAllowanceMm', 'insetPercent', 'referenceDensity'] as const
+export const materialFields = ['name', 'diameterCm', 'lengthCm', 'weightErrorPercent', 'referenceDensity'] as const
 export type MaterialField = typeof materialFields[number]
 export interface CloudWood { version: string; profile: MaterialProfile }
 // Keys are device-local IDs so selections and weighing drafts survive a same-name import.
@@ -9,7 +9,7 @@ export interface WoodDifference { local: MaterialProfile; remote?: CloudWood; fi
 export interface WoodChange { localId: string; profile: MaterialProfile; expected: string | null }
 
 export function materialValue(profile: MaterialProfile, field: MaterialField) {
-  return profile[field] ?? (field === 'insetPercent' ? 3 : field === 'wholeAllowanceMm' || field === 'trimmedAllowanceMm' ? 0 : null)
+  return profile[field]
 }
 export function differingFields(a: MaterialProfile, b: MaterialProfile) {
   return materialFields.filter(field => materialValue(a, field) !== materialValue(b, field))
